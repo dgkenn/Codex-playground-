@@ -37,9 +37,23 @@ export const TerrainDefaults = {
   /// After a failed request, leave that block alone for this long rather than hammering a dead
   /// connection once a second for the rest of the run.
   retryAfterMs: 60000,
+  timeoutMs: 10000,
 };
 
 export const ELEVATION_API = 'https://api.open-meteo.com/v1/elevation';
+
+/// An elevation request that has not answered in this long has failed. Without a limit, a request
+/// that never answers holds its slot for the rest of the run: on 5 December the grade stopped
+/// changing 17 minutes in and read +1.63% for the last 16.
+export const FETCH_TIMEOUT_MS = 10000;
+
+function withDeadline(p, ms) {
+  let timer;
+  return Promise.race([
+    p,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
 
 /** The request for a list of points, as the API wants it. */
 export function elevationUrl(points) {
@@ -117,7 +131,7 @@ export class TerrainGrid {
     this.pending.add(key);
     this.requests += 1;
     let p;
-    try { p = Promise.resolve(this.fetchJson(elevationUrl(this._points(bi, bj)))); }
+    try { p = withDeadline(Promise.resolve(this.fetchJson(elevationUrl(this._points(bi, bj)))), this.cfg.timeoutMs); }
     catch (e) { p = Promise.reject(e); }
     p.then(json => {
       const el = json && json.elevation;
@@ -184,13 +198,18 @@ export class TerrainGrid {
  * not zero -- when it cannot be measured, so "flat" and "unknown" stay different things.
  */
 export class GradeTrack {
-  constructor({ runM = 100, minRunM = 60, maxGrade = 0.15 } = {}) {
-    Object.assign(this, { runM, minRunM, maxGrade });
+  constructor({ runM = 100, minRunM = 60, maxGrade = 0.15, staleM = 60 } = {}) {
+    Object.assign(this, { runM, minRunM, maxGrade, staleM });
+    this.atM = null;
     this.pts = [];
   }
 
   add(distM, elevM) {
-    if (distM == null || elevM == null || !Number.isFinite(elevM)) return;
+    if (distM == null) return;
+    // Where the runner is, known or not: a grade from points this far behind is not today's grade.
+    if (this.atM != null && distM < this.atM) this.pts = [];
+    this.atM = distM;
+    if (elevM == null || !Number.isFinite(elevM)) return;
     const last = this.pts[this.pts.length - 1];
     if (last && distM < last[0]) this.pts = [];          // the distance went backwards: a new session
     this.pts.push([distM, elevM]);
@@ -200,6 +219,9 @@ export class GradeTrack {
   get grade() {
     if (this.pts.length < 2) return null;
     const [d1, e1] = this.pts[this.pts.length - 1];
+    // No elevation for the last stretch (the terrain service stopped answering): unknown, not the
+    // last grade repeated. Repeated, it read +1.63% for 16 minutes and added 21 m of climb.
+    if (this.atM != null && this.atM - d1 > this.staleM) return null;
     let base = this.pts[0];
     for (const p of this.pts) { if (d1 - p[0] >= this.runM) base = p; else break; }
     const run = d1 - base[0];
@@ -267,6 +289,7 @@ export const LidarDefaults = {
   blockCells: 12,
   maxInFlight: 2,
   retryAfterMs: 60000,
+  timeoutMs: FETCH_TIMEOUT_MS,
 };
 const M_PER_DEG = 111320;
 
@@ -316,7 +339,8 @@ export class LidarPath {
     this.requests += 1;
     const lat0 = (c.i + 0.5) * c.dLat, lon0 = (c.j + 0.5) * c.dLon;
     let p;
-    try { p = Promise.resolve(this.fetchJson(lidarUrl(lat0, lon0))); } catch (e) { p = Promise.reject(e); }
+    try { p = withDeadline(Promise.resolve(this.fetchJson(lidarUrl(lat0, lon0))), this.cfg.timeoutMs); }
+    catch (e) { p = Promise.reject(e); }
     p.then(json => {
       const v = Number(json && json.value);
       if (!Number.isFinite(v)) throw new Error('unexpected lidar response');

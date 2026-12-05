@@ -172,3 +172,26 @@ console.log('\nAll terrain tests passed.');
   assert.ok(Math.abs(g.grade((la) => known.get(la) ?? null) - 0.04) < 1e-9);
   console.log('  ok  path grade is fitted over the last 45 m as lidar answers arrive (4%)');
 }
+
+{
+  // 5 December: the grade read +1.63% for the last 16 minutes. A request that never answers is
+  // given up after timeoutMs, and a grade with no elevation for the last stretch is unknown.
+  const { LidarPath } = await import('../terrain.js');
+  let calls = 0;
+  const hang = () => { calls++; return new Promise(() => {}); };
+  const lp = new LidarPath({ fetchJson: hang, timeoutMs: 30, retryAfterMs: 0 });
+  lp.ensure(42.33, -71.05); lp.ensure(42.331, -71.05);
+  lp.ensure(42.332, -71.05);
+  assert.equal(calls, 2, 'two in flight at most');
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(lp.status().pending, 0, 'the hung requests are given up');
+  lp.ensure(42.332, -71.05);
+  assert.equal(calls, 3, 'and the slot is free again');
+
+  const gt = new GradeTrack();
+  for (let d = 0; d <= 150; d += 15) gt.add(d, 10 + 0.0163 * d);
+  assert.ok(Math.abs(gt.grade - 0.0163) < 1e-9);
+  for (let d = 165; d <= 300; d += 15) gt.add(d, null);           // the service stops answering
+  assert.equal(gt.grade, null, 'unknown, not +1.63% repeated');
+  console.log('  ok  a hung elevation request frees its slot, and a grade with no fresh elevation is unknown');
+}

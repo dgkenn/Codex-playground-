@@ -801,7 +801,7 @@ export class VeritySensor {
       return 'resubscribe';
     }
     if (this.hasAcc && !this.accShed && this.accAt && hrQuiet < this.timing.hrQuietMs
-        && now - this.accAt >= this.timing.accQuietMs && !this._accRestarting) {
+        && now - Math.max(this.accAt, this.wokeAt || 0) >= this.timing.accQuietMs && !this._accRestarting) {
       this._restartAcc(now);
       return 'restart-acc';
     }

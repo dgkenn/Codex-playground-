@@ -950,3 +950,19 @@ console.log('\nAll sensor tests passed.');
   assert.equal(fresh.accShed, true);
   console.log('  ok  a frozen page is not a stalled band; a motion stream shed this run stays shed');
 }
+
+{
+  // Waking from a frozen page does not restart the motion stream either (5 December: an 18 s pause,
+  // then acc-restart on a stream that was fine).
+  const { band } = stagedBand();
+  const s = new VeritySensor({ timing: FAST });
+  s.device = band; await s._finishConnect();
+  assert.ok(await until(() => s.hasAcc));
+  clearInterval(s._stallTimer);
+  const t = Date.now();
+  s.hrNotifyAt = t; s.hrAt = t; s.hrCount = 10; s.accAt = t; s._lastSuperviseAt = t;
+  assert.equal(s._supervise(t + 20000), null, 'woke: nothing to repair yet');
+  assert.ok(!s.events.some(e => e.kind === 'acc-restart'));
+  s.dispose();
+  console.log('  ok  waking from a frozen page does not restart the motion stream');
+}

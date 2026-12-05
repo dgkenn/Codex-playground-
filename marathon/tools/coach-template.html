@@ -4348,6 +4348,9 @@ function tick() {
   if (S.mode === 'rehearse') return tickRehearse();
 
   const t = Math.round((Date.now() - S.startedAt) / 1000);
+  // Any wake counts for the heart-rate-lost notice (5 December: an 18 s pause, under the 20 s that
+  // counts as a pause for the ladder, then "no heart rate for 20 s" with the band fine).
+  if (S.lastTickT != null && t - S.lastTickT > 5) S.resumedAt = Date.now();
   if (S.lastTickT != null && t - S.lastTickT > 20) onResumeAfterPause(t - S.lastTickT);
   S.lastTickT = t;
   if (S.fusion) S.fused = S.fusion.tick(Date.now() / 1000);
@@ -4847,6 +4850,13 @@ $('go').onclick = () => {
             const lp = lidarPath();
             for (const p of S.pathGrade.pts.slice(-6).reverse()) {
               if (lp.elevationAt(p.lat, p.lon) == null) lp.ensure(p.lat, p.lon);
+            }
+            // Said, at most once a minute: a grade that has gone unknown should say why.
+            const err = lp.status().lastError;
+            if (err && err !== S.lidarErr && Date.now() - (S.lidarErrAt || 0) > 60000) {
+              S.lidarErr = err;
+              S.lidarErrAt = Date.now();
+              log(`hills: elevation lookups failing (${err}) — grade unknown until they answer`, 'dim');
             }
           }
         }

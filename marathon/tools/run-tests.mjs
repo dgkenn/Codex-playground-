@@ -36,8 +36,14 @@ const step = async (name, promise) => {
   const r = await promise;
   ran += 1;
   const ok = r.code === 0;
-  console.log(`${ok ? '  ok ' : ' FAIL'}  ${name} (${(r.ms / 1000).toFixed(1)} s)`);
-  if (!ok) { failed.push(name); console.log(r.out.split('\n').slice(-25).map(l => `        ${l}`).join('\n')); }
+  // Exit 3 is a suite that could not run (a missing tool). Counted against "all passed", because
+  // on 5 December a skipped browser suite was reported as passing.
+  const skipped = r.code === 3;
+  console.log(`${ok ? '  ok ' : skipped ? ' SKIP' : ' FAIL'}  ${name} (${(r.ms / 1000).toFixed(1)} s)`);
+  if (!ok) {
+    failed.push(skipped ? `${name} (did not run)` : name);
+    console.log(r.out.split('\n').slice(-25).map(l => `        ${l}`).join('\n'));
+  }
 };
 
 await step('build (parse, undeclared names, boot)', run('node', ['build-coach.mjs']));

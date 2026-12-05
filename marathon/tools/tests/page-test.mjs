@@ -28,7 +28,8 @@ try {
   ({ chromium } = await import('playwright-core'));
 } catch {
   console.log('  --  skipped: playwright-core is not installed (npm i playwright-core)');
-  process.exit(0);
+  // 3 = skipped, so run-tests.mjs can say so: a suite that did not run is not a suite that passed.
+  process.exit(3);
 }
 
 /** Chromium ships with the image in this environment; fall back to whatever playwright resolves. */
