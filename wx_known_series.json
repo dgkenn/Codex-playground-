@@ -6,10 +6,65 @@
    "status": "active",
    "first_seen": "2026-07-19"
   },
+  "KXHIGHCEBBR": {
+   "title": "Brussels daily high temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCEDDB": {
+   "title": "Berlin daily high temperature (\u00b0C)",
+   "status": "deprecated",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCEGLL": {
+   "title": "London daily high temperature (\u00b0C)",
+   "status": "deprecated",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCEHAM": {
+   "title": "Amsterdam daily high temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
   "KXHIGHCHI": {
    "title": "Highest temperature in Chicago",
    "status": "active",
    "first_seen": "2026-07-19"
+  },
+  "KXHIGHCLSGG": {
+   "title": "Geneva daily high temperature (\u00b0C)",
+   "status": "deprecated",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCLTFM": {
+   "title": "Istanbul daily high temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCMMMX": {
+   "title": "Mexico City daily high temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCRJTT": {
+   "title": "Tokyo daily high temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCRKSI": {
+   "title": "Seoul daily high temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCSBGR": {
+   "title": "S\u00e3o Paulo daily high temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXHIGHCVHHH": {
+   "title": "Hong Kong daily high temperature (\u00b0C)",
+   "status": "deprecated",
+   "first_seen": "2026-12-08"
   },
   "KXHIGHDEN": {
    "title": "Highest temperature in Denver",
@@ -246,10 +301,65 @@
    "status": "deprecated",
    "first_seen": "2026-07-19"
   },
+  "KXLOWCEBBR": {
+   "title": "Brussels daily low temperature (\u00b0C)",
+   "status": "deprecated",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCEDDB": {
+   "title": "Berlin daily low temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCEGLL": {
+   "title": "London daily low temperature (\u00b0C)",
+   "status": "deprecated",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCEHAM": {
+   "title": "Amsterdam daily low temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
   "KXLOWCHI": {
    "title": "Lowest temperature in Chicago",
    "status": "deprecated",
    "first_seen": "2026-07-19"
+  },
+  "KXLOWCLSGG": {
+   "title": "Geneva daily low temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCLTFM": {
+   "title": "Istanbul daily low temperature (\u00b0C)",
+   "status": "deprecated",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCMMMX": {
+   "title": "Mexico City daily low temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCRJTT": {
+   "title": "Tokyo daily low temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCRKSI": {
+   "title": "Seoul daily low temperature (\u00b0C)",
+   "status": "deprecated",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCSBGR": {
+   "title": "S\u00e3o Paulo daily low temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
+  },
+  "KXLOWCVHHH": {
+   "title": "Hong Kong daily low temperature (\u00b0C)",
+   "status": "unknown",
+   "first_seen": "2026-12-08"
   },
   "KXLOWDEN": {
    "title": "Lowest temperature in Denver",
