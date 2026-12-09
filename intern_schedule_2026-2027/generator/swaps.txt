@@ -1,8 +1,12 @@
 # ================= LSH INTERN TIME-OFF ACCOMMODATIONS (production) =================
 
-# --- Oghenesume: FIRM January wedding, Sat 1/30 + Sun 1/31 off (1 Q4 gap on Li) ---
-swap 2027-01-31 OGHENESUME JUYAL
-swap 2027-02-01 JUYAL LI
+# --- Oghenesume: FIRM January commitment, Sat 1/30 + Sun 1/31 off ---
+# Sat 1/30 is already off (he is not the Saturday 24h).  The Sunday 1/31 long call is
+# covered by MATSUOKA, who is on outpatient in January (per the scheduler); Oghenesume
+# repays him with one shift in March when both are at LSH.  This replaces the earlier
+# in-house swap (Oghenesume<->Juyal 1/31, Juyal<->Li 2/1), which forced Juyal onto a
+# Sunday long call straight off his Friday night and gave Li a Q4 gap on 2/1.
+cover 2027-01-31 OGHENESUME MATSUOKA
 
 # --- MacNeille: weekend 10/17-18 off — now AUTOMATIC (his single NF week is
 #     10/11-16, so 10/17-18 is his post-nights weekend). No swap needed. ---

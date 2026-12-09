@@ -51,6 +51,7 @@ def parse_date(s):
     return None
 
 # ---------------------------------------------------------- rule checker -----
+EXTERNAL=defaultdict(set)   # date -> outside interns covering a shift that day (cover command)
 def violations(A):
     """Return a set of 'rule: detail' strings for everything currently broken."""
     V=set()
@@ -63,7 +64,7 @@ def violations(A):
         if l in r["SC"]:return "SC"
         return "OFF" if l in r["OFF"] else "-"
     for dt in days:
-        r=A[dt]; wd=dt.weekday(); present=set(roster(dt))
+        r=A[dt]; wd=dt.weekday(); present=set(roster(dt))|EXTERNAL.get(dt,set())
         work=set(filter(None,[r["LC"],r["NF"],r["H24"]]))|set(r["SC"])
         if present-(work|set(r["OFF"])): V.add(f"accounting: {dt} unaccounted {present-(work|set(r['OFF']))}")
         for l in work|set(r["OFF"]):
@@ -136,6 +137,7 @@ def daterange(a,b):
     d=a
     while d<=b: yield d; d+=timedelta(1)
 
+COVERS=[]
 def main():
     A=copy.deepcopy(gen.assign)
     base_V=violations(A)
@@ -167,6 +169,20 @@ def main():
                     place(A[dt],la,rb); place(A[dt],lb,ra)
                     print(f"  {dt}: swapped {la} <-> {lb}")
                     applied+=1
+            elif cmd=="cover" and len(parts)==4:
+                # cover DATE WHO OUTSIDER : an intern NOT on the LSH roster that day (e.g. on
+                # outpatient) takes WHO's shift; WHO goes off.  Repaid later by hand.
+                dt=parse_date(parts[1]); who=resolve(parts[2],dt); out=parts[3].strip().upper()
+                if not who: print(f"  line {ln}: {parts[2]} not present {dt}"); continue
+                ra=role_loc(A[dt],who)
+                if not ra or ra[0] in ("OFF",): print(f"  line {ln}: {who} has no shift to hand over on {dt}"); continue
+                if ra[0]=="H24": A[dt]["H24"]=out; A[dt]["LC"]=out
+                elif ra[0] in ("LC","NF"): A[dt][ra[0]]=out
+                else: A[dt]["SC"][ra[1]]=out
+                A[dt]["OFF"].append(who); EXTERNAL[dt].add(out)
+                COVERS.append((dt,who,out,ra[0]))
+                print(f"  {dt}: {out} (outside rotation) covers {who}'s {ra[0]}; {who} off")
+                applied+=1
             elif cmd=="off" and len(parts)==3:
                 dt=parse_date(parts[1]); who=resolve(parts[2],dt)
                 if not who: print(f"  line {ln}: {parts[2]} not present {dt}"); continue
@@ -207,7 +223,8 @@ def main():
     SATf={dt:A[dt]["H24"] for dt in A if A[dt]["H24"]}
     pickle.dump({"assign":{k.isoformat():v for k,v in A.items()},
                  "nf":{k.isoformat():v for k,v in NFf.items()},
-                 "sat":{k.isoformat():v for k,v in SATf.items()}},
+                 "sat":{k.isoformat():v for k,v in SATf.items()},
+                 "covers":[(d.isoformat(),w,o,r) for d,w,o,r in COVERS]},
                 open(_HERE+"assign_swapped.pkl","wb"))
     print("Wrote assign_swapped.pkl (final schedule for yearbook/export)")
 

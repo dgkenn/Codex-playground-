@@ -10,7 +10,9 @@ from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
 BASE=_HERE
 spec=importlib.util.spec_from_file_location("gen",BASE+"gen.py"); gen=importlib.util.module_from_spec(spec); spec.loader.exec_module(gen)
 _PKL=BASE+("assign_swapped.pkl" if os.path.exists(BASE+"assign_swapped.pkl") else "assign.pkl")
-A={date.fromisoformat(k):v for k,v in pickle.load(open(_PKL,"rb"))["assign"].items()}
+_P=pickle.load(open(_PKL,"rb"))
+A={date.fromisoformat(k):v for k,v in _P["assign"].items()}
+COVERS=[(date.fromisoformat(d),w,o,r) for d,w,o,r in _P.get("covers",[])]
 
 # ---- full names for footer ----
 NAME={
@@ -102,6 +104,10 @@ def build_sheet(ws, yy, mm):
     if srrows: section("SENIOR RESIDENT", srrows)
     note=ws.cell(r,3,"SHORT CALL DOESN'T LEAVE BEFORE 4 PM, UNLESS APPROVED BY PD/APDS")
     note.font=Font(bold=True,italic=True)
+    for cd,who,out,role in COVERS:
+        if ms<=cd<=me:
+            r+=1; c=ws.cell(r,3,f"COVERAGE: {cd:%-m/%-d} {role} covered by {NAME.get(out,out.title())} (outside LSH rotation) for {NAME.get(who,who.title())}")
+            c.font=Font(bold=True,italic=True)
 
 # one file per month
 for yy,mm in MONTHS:

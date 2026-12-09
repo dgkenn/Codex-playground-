@@ -8,6 +8,7 @@ spec=importlib.util.spec_from_file_location("gen",_HERE+"gen.py"); gen=importlib
 _PKL=_HERE+("assign_swapped.pkl" if os.path.exists(_HERE+"assign_swapped.pkl") else "assign.pkl")
 A={date.fromisoformat(k):v for k,v in pickle.load(open(_PKL,"rb"))["assign"].items()}
 NF={date.fromisoformat(k):v for k,v in pickle.load(open(_PKL,"rb"))["nf"].items()}
+_CV=pickle.load(open(_PKL,"rb")).get("covers",[])
 days=sorted(A)
 DIS={"AHLUWALIA":"AHLUWALIA Sr","AHLUWALIA-S":"AHLUWALIA Sa","SAEED":"SAEED U","SAEED-S":"SAEED Sh"}
 FULL={"MACNEILLE":"Stephen MacNeille","BRONSON":"Isaac Bronson","WISE":"Julien Wise","KENNEDY":"Dean Kennedy","ZAIDI":"Humza Zaidi","OGHENESUME":"Oghenewoma Oghenesume","LI":"Anna Li","MATSUOKA":"Kazune Matsuoka","BUTT":"Aqsa Butt","MULLINS":"Haley Mullins","SAEED":"Usman Saeed","SHETTY":"Kalasha Shetty","VILLANUEVA":"Ricardo Villanueva","FARZEELA":"Fnu Farzeela","AHN":"Hyojin Ahn","RIVERA":"Angel Rivera","GABALLAH":"Bassel Gaballah","METRI":"Nicole Metri","SAEED-S":"Shirin Saeed","AHLUWALIA":"Srishti Ahluwalia","CHIASSON":"Megan Chiasson","VIVEKANANDAN":"Suja Vivekanandan","SALAM":"Muhammed Salam","JUYAL":"Shruti Juyal","KOPP VANUZZI":"Fabio Kopp Vanuzzi","PATEL":"Tirth Patel","ALMADHOOB":"Mohamed Almadhoob","AHLUWALIA-S":"Saumya Ahluwalia","SANCHEZ-ALMANZAR":"Daniel Sanchez-Almanzar"}
@@ -58,7 +59,10 @@ H.append('<li><b class="ok">OK</b> Saturday 24h only (no SC/NF); off the next da
 H.append('<li><b class="ok">OK</b> Only one intern off at a time; weekday day-off is Thursday; Sunday has no short call.</li>')
 H.append('<li><b class="ok">OK</b> Every intern gets at least 1 day off/week. ACGME: at most 80h/wk avg, at most 24h continuous.</li>')
 H.append('<li><b class="note">NOTE</b> Documented exceptions: Bronson (Oct) &amp; Li (May) each take 2 Saturdays in a 5-Saturday month; '
-         'June 21-23 runs 3-deep (roster has no BMC intern after 6/20).</li></ul>')
+         'June 21-23 runs 3-deep (roster has no BMC intern after 6/20).</li>')
+for _d,_w,_o,_r in _CV:
+    H.append(f'<li><b class="note">COVER</b> {date.fromisoformat(_d):%-m/%-d} {_r}: {_o.title()} (outside LSH rotation) covers for {_w.title()}.</li>')
+H.append('</ul>')
 
 for yy,mm in MONTHS:
     ms=date(yy,mm,1); me=min(gen.month_end(yy,mm),gen.SPAN_END)

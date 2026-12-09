@@ -9,7 +9,7 @@ on top via `generator/swaps.txt`; their cost is listed honestly.
 
 | Intern | Request | Status | Cost |
 |---|---|---|---|
-| **Oghenesume** | Jan 30–31 off (FIRM wedding) | ✅ both days off | 1 unavoidable Q4 gap on Li (Feb 1→3); Feb runs only 3 daytime interns at the Q4 minimum |
+| **Oghenesume** | Jan 30–31 off (FIRM) | ✅ both days off — Sat 1/30 already free; **Sun 1/31 long call covered by Matsuoka** (on outpatient in January), repaid by Oghenesume with one March shift | none — the earlier in-house swap (Juyal 1/31, Li 2/1) is removed, so Juyal and Li keep their marches |
 | **MacNeille** | Weekend 10/17–18 off | ✅ off | 2 Q4 gaps, both on **non-LSH** interns (Ahluwalia wind-down, Chiasson first days) |
 | **MacNeille** | Don't start October on 2 nights | ✅ starts on a **day shift** 10/1 | 1 residual night remains on 10/2 (see conflicts) |
 | **MacNeille** | ≤ 1 night-float week in October | ✅ one week (10/25–30) | + the single 10/2 night |
@@ -108,6 +108,18 @@ Chiasson would have gone 10/30 long call straight into nights 11/1–6; instead 
 gets the free weekend and starts nights 11/8. That is the only structural
 consequence, and it lands as a benefit rather than a burden.
 
+## 🤝 Outside cover (swaps.txt `cover` command)
+
+When an intern on another service or outpatient can cover, `cover DATE WHO OUTSIDER`
+puts them on the shift and marks it in the exports. Currently one:
+
+| Date | Shift | Covered by | For | Repayment (by hand, not in the generator) |
+|---|---|---|---|---|
+| Sun 1/31 | Long call | Matsuoka (outpatient) | Oghenesume | One shift in March when both are at LSH — Matsuoka's only March Sunday long call is **3/28** (like-for-like). Their choice; Oghenesume is on his elective in March so the generator cannot place him |
+
+Depends on Matsuoka agreeing. If he declines, the fallback is Juyal on 1/31, which
+brings back the Friday-night-then-Sunday problem.
+
 ## 📌 Policy: requests override the march; errors don't
 
 A specific request may override the Q4 march. A deviation that serves no request
@@ -117,12 +129,11 @@ is an error and gets fixed. Applied to every swap in `swaps.txt`:
 |---|---|---|
 | Dec 28–31 left on the unswapped march (Bronson denied his Monday long call, two Q4 gaps) | No | **Error — fixed** |
 | Nov 15 Sunday long call put on Chiasson straight off nights | No (side effect) | **Fixed** — Kennedy absorbs it |
-| **Jan 31** Sunday long call → Juyal, straight off his Friday night; Mon 2/1 → Li | **Yes** — Oghenesume's firm wedding | **Kept.** Only Juyal can cover: Ahn did the Saturday 24h and must be off Sunday, Zaidi is on nights |
+| ~~Jan 31 Sunday long call → Juyal, straight off his Friday night; Mon 2/1 → Li~~ | Yes — Oghenesume's firm request | **Replaced.** The scheduler's cover (Matsuoka, on outpatient in January, takes 1/31; Oghenesume repays one March shift) serves the request with no downside. Juyal and Li are back on the march. (Ahn was never an option: he does the Saturday 24h and must be off Sunday) |
 | **Apr 11** Sunday long call → Rivera, straight off his Friday night; Rivera also long call Mon 4/12 | **Yes** — Oghenesume's 4/10–11 weekend | **Kept.** Only Rivera can cover (Almadhoob did the 24h). Tested the Monday alternatives: giving 4/12 to Oghenesume or Almadhoob only moves the flag and costs more |
 
-The two kept exceptions are the audit's `post-nf-weekend` / `nf-to-mon-LC` hits
-in the swaps layer (plus Rivera's repeat long call 4/11–12 and Li's Q4 gap
-2/1→2/3). They are the price of the accommodation, not mistakes.
+The one kept exception (April) is the swaps layer's `post-nf-weekend` hit plus
+Rivera's repeat long call 4/11–12. It is the price of the accommodation, not a mistake.
 
 ## 🔧 Night-float balance fixes (from the scheduler's review)
 
