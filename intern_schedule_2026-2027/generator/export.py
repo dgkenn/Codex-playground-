@@ -106,7 +106,8 @@ def build_sheet(ws, yy, mm):
     note.font=Font(bold=True,italic=True)
     for cd,who,out,role in COVERS:
         if ms<=cd<=me:
-            r+=1; c=ws.cell(r,3,f"COVERAGE: {cd:%-m/%-d} {role} covered by {NAME.get(out,out.title())} (outside LSH rotation) for {NAME.get(who,who.title())}")
+            r+=1; c=ws.cell(r,3,(f"OPEN SHIFT: {cd:%-m/%-d} {role} - cover pending" if out=="TBD" else
+                f"COVERAGE: {cd:%-m/%-d} {role} covered by {NAME.get(out,out.title())} (outside LSH rotation) for {NAME.get(who,who.title())}"))
             c.font=Font(bold=True,italic=True)
 
 # one file per month

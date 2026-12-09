@@ -61,7 +61,8 @@ H.append('<li><b class="ok">OK</b> Every intern gets at least 1 day off/week. AC
 H.append('<li><b class="note">NOTE</b> Documented exceptions: Bronson (Oct) &amp; Li (May) each take 2 Saturdays in a 5-Saturday month; '
          'June 21-23 runs 3-deep (roster has no BMC intern after 6/20).</li>')
 for _d,_w,_o,_r in _CV:
-    H.append(f'<li><b class="note">COVER</b> {date.fromisoformat(_d):%-m/%-d} {_r}: {_o.title()} (outside LSH rotation) covers for {_w.title()}.</li>')
+    H.append(f'<li><b class="note">OPEN</b> {date.fromisoformat(_d):%-m/%-d} {_r}: cover pending.</li>' if _o=="TBD" else
+             f'<li><b class="note">COVER</b> {date.fromisoformat(_d):%-m/%-d} {_r}: {_o.title()} (outside LSH rotation) covers for {_w.title()}.</li>')
 H.append('</ul>')
 
 for yy,mm in MONTHS:

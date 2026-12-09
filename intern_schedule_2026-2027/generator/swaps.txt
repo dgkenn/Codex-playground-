@@ -6,7 +6,13 @@
 # repays him with one shift in March when both are at LSH.  This replaces the earlier
 # in-house swap (Oghenesume<->Juyal 1/31, Juyal<->Li 2/1), which forced Juyal onto a
 # Sunday long call straight off his Friday night and gave Li a Q4 gap on 2/1.
-cover 2027-01-31 OGHENESUME MATSUOKA
+# STATUS: Matsuoka has been asked but has NOT agreed.  Until he does, the shift is shown
+# as TBD (open) so no one is named on a shift they haven't accepted.  Once he agrees,
+# change TBD to MATSUOKA below and re-run.  If he declines, the in-house fallback is
+# Juyal (swap 2027-01-31 OGHENESUME JUYAL + swap 2027-02-01 JUYAL LI) - the only
+# option, since Ahn did the Saturday 24h and Zaidi is on nights - but it puts Juyal on
+# a Sunday long call straight off his Friday night, so find another outside cover first.
+cover 2027-01-31 OGHENESUME TBD
 
 # --- MacNeille: weekend 10/17-18 off — now AUTOMATIC (his single NF week is
 #     10/11-16, so 10/17-18 is his post-nights weekend). No swap needed. ---

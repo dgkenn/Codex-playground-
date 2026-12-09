@@ -9,7 +9,7 @@ on top via `generator/swaps.txt`; their cost is listed honestly.
 
 | Intern | Request | Status | Cost |
 |---|---|---|---|
-| **Oghenesume** | Jan 30–31 off (FIRM) | ✅ both days off — Sat 1/30 already free; **Sun 1/31 long call covered by Matsuoka** (on outpatient in January), repaid by Oghenesume with one March shift | none — the earlier in-house swap (Juyal 1/31, Li 2/1) is removed, so Juyal and Li keep their marches |
+| **Oghenesume** | Jan 30–31 off (FIRM) | ✅ both days off — Sat 1/30 already free; **Sun 1/31 long call is OPEN — cover pending** (Matsuoka, on outpatient in January, has been asked and has not agreed); if he does, Oghenesume repays one March shift | none — the earlier in-house swap (Juyal 1/31, Li 2/1) is removed, so Juyal and Li keep their marches |
 | **MacNeille** | Weekend 10/17–18 off | ✅ off | 2 Q4 gaps, both on **non-LSH** interns (Ahluwalia wind-down, Chiasson first days) |
 | **MacNeille** | Don't start October on 2 nights | ✅ starts on a **day shift** 10/1 | 1 residual night remains on 10/2 (see conflicts) |
 | **MacNeille** | ≤ 1 night-float week in October | ✅ one week (10/25–30) | + the single 10/2 night |
@@ -111,14 +111,17 @@ consequence, and it lands as a benefit rather than a burden.
 ## 🤝 Outside cover (swaps.txt `cover` command)
 
 When an intern on another service or outpatient can cover, `cover DATE WHO OUTSIDER`
-puts them on the shift and marks it in the exports. Currently one:
+puts them on the shift and marks it in the exports. Use `TBD` while the cover is not
+confirmed: the shift shows as open and nobody is named on it. Currently one:
 
 | Date | Shift | Covered by | For | Repayment (by hand, not in the generator) |
 |---|---|---|---|---|
-| Sun 1/31 | Long call | Matsuoka (outpatient) | Oghenesume | One shift in March when both are at LSH — Matsuoka's only March Sunday long call is **3/28** (like-for-like). Their choice; Oghenesume is on his elective in March so the generator cannot place him |
+| Sun 1/31 | Long call | **TBD — Matsuoka asked, not yet agreed** | Oghenesume | One shift in March when both are at LSH — Matsuoka's only March Sunday long call is **3/28** (like-for-like). Their choice; Oghenesume is on his elective in March so the generator cannot place him |
 
-Depends on Matsuoka agreeing. If he declines, the fallback is Juyal on 1/31, which
-brings back the Friday-night-then-Sunday problem.
+**To confirm:** once Matsuoka agrees, change `TBD` to `MATSUOKA` in `swaps.txt` and re-run.
+If he declines, the only in-house option is Juyal on 1/31 (Ahn did the Saturday 24h,
+Zaidi is on nights), which brings back the Friday-night-then-Sunday problem, so find
+another outside cover first.
 
 ## 📌 Policy: requests override the march; errors don't
 
