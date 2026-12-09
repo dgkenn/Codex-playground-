@@ -25,12 +25,19 @@ simulator builds on every push, and an upload to TestFlight once the secrets bel
    - Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_KEY_P8` (open the .p8 in a text editor and
      paste all of it, including the BEGIN/END lines).
    - Variables: `APPLE_TEAM_ID`. Optionally `BUNDLE_PREFIX` (default `com.dgkenn`).
-4. **Run the workflow** (Actions → watch-app → Run workflow). The first run registers the app's IDs
-   with Apple and then fails at the upload, because App Store Connect has no app record yet.
+4. **Register the two app IDs.** developer.apple.com → Account → Certificates, IDs & Profiles →
+   Identifiers → + → App IDs → App: `com.dgkenn.pacecoach` (iPhone), then again for
+   `com.dgkenn.pacecoach.watchkitapp` (watch) with **HealthKit** ticked under Capabilities.
+   (The first CI run can register them itself, but the app record in step 5 needs the iPhone one to
+   exist, so doing it by hand saves a failed run.)
 5. **Create the app record.** App Store Connect → Apps → + → New App: platform iOS, name
-   "Pace Coach" (or any free name), bundle ID `com.dgkenn.pacecoach`, any SKU.
-6. **Run the workflow again.** The build appears in TestFlight after Apple processes it (10-30
-   minutes). Install TestFlight on the iPhone, open the build, install; the watch app installs from
-   the Watch app on the iPhone (or automatically).
+   "Pace Coach" (or any free name — names are unique across the whole store), bundle ID
+   `com.dgkenn.pacecoach`, any SKU, Full Access.
+6. **Run the workflow** (Actions → watch-app → Run workflow). The build appears in App Store
+   Connect → TestFlight after Apple processes it (10-30 minutes).
+7. **TestFlight.** In the app's TestFlight tab: Internal Testing → + → a group, add yourself, add
+   the build. Install TestFlight on the iPhone, accept, install; the watch app installs from the
+   Watch app on the iPhone (or automatically). Builds expire after 90 days; every push to
+   `marathon/watch` uploads a fresh one.
 
 Builds after that upload on every push to `marathon/watch`.
