@@ -50,7 +50,7 @@ MONTHS=[(2026,9),(2026,10),(2026,11),(2026,12),(2027,1),(2027,2),(2027,3),(2027,
 DAYNAME=["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"]
 thin=Side(style="thin"); border=Border(thin,thin,thin,thin)
 hdrfill=PatternFill("solid",fgColor="D9E1F2"); satfill=PatternFill("solid",fgColor="FCE4D6")
-sunfill=PatternFill("solid",fgColor="FFF2CC"); kfill=PatternFill("solid",fgColor="E2EFDA")
+sunfill=PatternFill("solid",fgColor="FFF2CC"); redfill=PatternFill("solid",fgColor="C00000"); kfill=PatternFill("solid",fgColor="E2EFDA")
 bold=Font(bold=True); ctr=Alignment(horizontal="center",vertical="center",wrap_text=True)
 
 def overlaps(blocks, yy, mm):
@@ -76,6 +76,9 @@ def build_sheet(ws, yy, mm):
             ws.cell(r,3,grid(rec["H24"])); ws.cell(r,5,grid(rec["H24"])+"  (24H)")
         elif wd==6:  # Sunday
             ws.cell(r,3,grid(rec["LC"])); ws.cell(r,5,grid(rec["NF"]))
+            if rec["LC"]=="TBD":
+                who=next((w for d_,w,o_,r_ in COVERS if d_==dt and o_=="TBD"),"")
+                ws.cell(r,3,f"NEED TO SWAP - {who}")
         else:
             ws.cell(r,3,grid(rec["LC"]))
             ws.cell(r,4,", ".join(grid(x) for x in rec["SC"]))
@@ -85,8 +88,10 @@ def build_sheet(ws, yy, mm):
         for c in range(1,6):
             cell=ws.cell(r,c); cell.border=border; cell.alignment=ctr
             if fill: cell.fill=fill
+            if c==3 and rec["LC"]=="TBD" and wd==6: cell.fill=redfill
             # all assignments bold; weekend (Sat/Sun) rows fully bold (per rules)
             cell.font = bold if (weekend or c>=3) else Font()
+            if c==3 and rec["LC"]=="TBD" and wd==6: cell.font=Font(bold=True,color="FFFFFF")
         r+=1; dt+=timedelta(days=1)
     # ---- footer roster ----
     r+=1
@@ -106,9 +111,9 @@ def build_sheet(ws, yy, mm):
     note.font=Font(bold=True,italic=True)
     for cd,who,out,role in COVERS:
         if ms<=cd<=me:
-            r+=1; c=ws.cell(r,3,(f"OPEN SHIFT: {cd:%-m/%-d} {role} - cover pending" if out=="TBD" else
+            r+=1; c=ws.cell(r,3,(f"OPEN SHIFT: {cd:%-m/%-d} {role} - need to swap; {NAME.get(who,who.title())} to arrange cover" if out=="TBD" else
                 f"COVERAGE: {cd:%-m/%-d} {role} covered by {NAME.get(out,out.title())} (outside LSH rotation) for {NAME.get(who,who.title())}"))
-            c.font=Font(bold=True,italic=True)
+            c.font=Font(bold=True,italic=True,color="C00000" if out=="TBD" else "000000")
 
 # one file per month
 for yy,mm in MONTHS:

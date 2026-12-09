@@ -231,7 +231,7 @@ def main():
 # ------------------------------------------------------------- render HTML ---
 def render(A):
     DIS={"AHLUWALIA":"AHLUWALIA Sr","AHLUWALIA-S":"AHLUWALIA Sa","SAEED":"SAEED U","SAEED-S":"SAEED Sh"}
-    def g(l): return "" if l is None else DIS.get(l,l)
+    def g(l): return "" if l is None else ("NEED TO SWAP" if l=="TBD" else DIS.get(l,l))
     DN=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
     H=['<h1>LSH Intern Schedule - with swaps applied</h1>']
     for (yy,mm) in [(2026,10),(2026,11),(2026,12),(2027,1),(2027,2),(2027,3),(2027,4),(2027,5),(2027,6)]:

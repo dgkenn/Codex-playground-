@@ -116,7 +116,7 @@ confirmed: the shift shows as open and nobody is named on it. Currently one:
 
 | Date | Shift | Covered by | For | Repayment (by hand, not in the generator) |
 |---|---|---|---|---|
-| Sun 1/31 | Long call | **TBD — Matsuoka asked, not yet agreed** | Oghenesume | One shift in March when both are at LSH — Matsuoka's only March Sunday long call is **3/28** (like-for-like). Their choice; Oghenesume is on his elective in March so the generator cannot place him |
+| Sun 1/31 | Long call | **TBD — Matsuoka asked, not yet agreed.** Shown in red as "NEED TO SWAP - OGHENESUME"; Oghenesume is responsible for arranging it | Oghenesume | One shift in March when both are at LSH — Matsuoka's only March Sunday long call is **3/28** (like-for-like). Their choice; Oghenesume is on his elective in March so the generator cannot place him |
 
 **To confirm:** once Matsuoka agrees, change `TBD` to `MATSUOKA` in `swaps.txt` and re-run.
 If he declines, the only in-house option is Juyal on 1/31 (Ahn did the Saturday 24h,

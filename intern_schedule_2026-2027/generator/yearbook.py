@@ -61,9 +61,10 @@ H.append('<li><b class="ok">OK</b> Every intern gets at least 1 day off/week. AC
 H.append('<li><b class="note">NOTE</b> Documented exceptions: Bronson (Oct) &amp; Li (May) each take 2 Saturdays in a 5-Saturday month; '
          'June 21-23 runs 3-deep (roster has no BMC intern after 6/20).</li>')
 for _d,_w,_o,_r in _CV:
-    H.append(f'<li><b class="note">OPEN</b> {date.fromisoformat(_d):%-m/%-d} {_r}: cover pending.</li>' if _o=="TBD" else
+    H.append(f'<li><b class="note">OPEN</b> {date.fromisoformat(_d):%-m/%-d} {_r}: need to swap - {_w.title()} to arrange cover.</li>' if _o=="TBD" else
              f'<li><b class="note">COVER</b> {date.fromisoformat(_d):%-m/%-d} {_r}: {_o.title()} (outside LSH rotation) covers for {_w.title()}.</li>')
 H.append('</ul>')
+_OPEN={date.fromisoformat(_d):_w for _d,_w,_o,_r in _CV if _o=="TBD"}   # open shifts -> who must find cover
 
 for yy,mm in MONTHS:
     ms=date(yy,mm,1); me=min(gen.month_end(yy,mm),gen.SPAN_END)
@@ -75,7 +76,9 @@ for yy,mm in MONTHS:
         if wd==5: lc,sc,nf=g(r["H24"]),"",g(r["H24"])+" (24H)"
         elif wd==6: lc,sc,nf=g(r["LC"]),"",g(r["NF"])
         else: lc,sc,nf=g(r["LC"]),", ".join(g(x) for x in r["SC"]),g(r["NF"])
-        H.append(f'<tr class="{cls}"><td>{DN[wd]}</td><td>{dt.day}</td><td>{lc}</td><td>{sc}</td><td>{nf}</td></tr>')
+        lccell=f'<td>{lc}</td>'
+        if dt in _OPEN: lccell=f'<td class="open">NEED TO SWAP - {_OPEN[dt]} to arrange cover</td>'
+        H.append(f'<tr class="{cls}"><td>{DN[wd]}</td><td>{dt.day}</td>{lccell}<td>{sc}</td><td>{nf}</td></tr>')
         dt+=timedelta(1)
     H.append('</table>')
 
@@ -105,8 +108,9 @@ table.cal{width:100%;max-width:780px} table.sum{width:100%;max-width:860px}
 th,td{border:1px solid #cbd2da;padding:4px 8px;text-align:left} th{background:#4472c4;color:#fff}
 tr.sat td{background:#fce4d6;font-weight:600} tr.sun td{background:#fff2cc;font-weight:600}
 table.sum tr:nth-child(even) td{background:#f4f6f9}
+table.cal tr td.open{background:#c00000;color:#fff;font-weight:700}
 @media(prefers-color-scheme:dark){body{background:#191a1c;color:#e6e6e6}.lg{color:#aaa}.legend{background:#20293d}
-td{border-color:#3a3f45}tr.sat td{background:#5a3a2a}tr.sun td{background:#4a431f}table.sum tr:nth-child(even) td{background:#232527}
+td{border-color:#3a3f45}table.cal tr td.open{background:#d62828;color:#fff}tr.sat td{background:#5a3a2a}tr.sun td{background:#4a431f}table.sum tr:nth-child(even) td{background:#232527}
 .k.lc{background:#2a3a63}.k.sc{background:#333}.k.nf{background:#3d2d52}.k.h{background:#5a3a2a}}
 </style>"""
 doc=('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
