@@ -138,9 +138,25 @@ console.log('\nAll terrain tests passed.');
   const again = new LidarPath({ fetchJson, store: st });
   again.ensure(42.33, -71.05);
   assert.equal(asked.length, 1, 'remembered on the phone');
-  lp.ensure(10, 10); await new Promise(r => setTimeout(r, 0));
-  assert.equal(lp.elevationAt(10, 10), null); assert.equal(lp.status().noData, 1);
-  console.log('  ok  lidar is asked once per 8 m cell, kept on the phone, and "no data" is remembered');
+  assert.equal(lp.status().answered, 1);
+  // "No data" (9 December: a whole run with no grade, and nothing said why) is NOT kept: not on the
+  // phone, and asked again once the retry wait has passed -- the service says it when it is busy.
+  let clock = 0;
+  const nd = new LidarPath({ fetchJson, store: st, now: () => clock });
+  nd.ensure(10, 10); await new Promise(r => setTimeout(r, 0));
+  assert.equal(nd.elevationAt(10, 10), null); assert.equal(nd.status().noData, 1);
+  assert.ok(![...store.values()].some(v => v.includes('null')), 'no-data not stored');
+  nd.ensure(10, 10); await new Promise(r => setTimeout(r, 0));
+  assert.equal(nd.status().requests, 1, 'not asked again straight away');
+  clock = 61000; nd.ensure(10, 10); await new Promise(r => setTimeout(r, 0));
+  assert.equal(nd.status().requests, 2, 'asked again after the wait');
+  // A no-data kept by an older version is dropped on load and asked again.
+  const oldKey = [...store.keys()][0];
+  store.set(oldKey, JSON.stringify({ ...JSON.parse(store.get(oldKey)), '1/1': null }));
+  const [bi, bj] = oldKey.replace('lidar.v1.', '').split('/').map(Number);
+  const loaded = new LidarPath({ store: st })._block(bi * 12, bj * 12).obj;
+  assert.ok(!('1/1' in loaded) && Object.keys(loaded).length >= 1, 'stored no-data dropped on load, the rest kept');
+  console.log('  ok  lidar is asked once per 8 m cell and kept on the phone; "no data" is retried, never kept');
 
   // Bridges: 1 November's overpass, every ~20 m. Road up to 8.3 m, deck removed (the tracks at 2 m,
   // a pier at 8), far edge at 7.2 m, down to 3.9.

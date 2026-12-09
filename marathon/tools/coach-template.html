@@ -1438,6 +1438,38 @@ const fusedSpeed = () => (S.fusion ? (S.fused && S.fused.trusted ? S.fused.speed
 const fusedPace = () => { const v = fusedSpeed(); return v != null && v > 0.6 ? 1000 / v : null; };
 const fusedDistance = () => (S.fusion ? S.fusion.distanceM : S.track.distanceFromSpeedM);
 
+/** What is wrong with the elevation lookups, in words, or null when nothing is. */
+function hillTrouble() {
+  const parts = [];
+  if (lidarInst) {
+    const l = lidarInst.status();
+    if (l.errors) parts.push(`lidar failing (${l.lastError})`);
+    else if (l.noData && !l.answered) parts.push('lidar answering "no data"');
+  }
+  if (terrainGridInst) {
+    const g = terrainGridInst.status();
+    if (g.errors && !g.blocks) parts.push(`terrain map failing (${g.lastError})`);
+  }
+  return parts.length ? parts.join('; ') : null;
+}
+/** One line for the session's record: how the elevation lookups did, and how much of it had a grade. */
+function hillReport() {
+  if (!terrainOn()) return 'hills: off in settings';
+  const known = S.samples.filter(s => s.grade != null).length;
+  const pct = S.samples.length ? Math.round(100 * known / S.samples.length) : 0;
+  const parts = [`grade known for ${pct}% of the run`];
+  if (lidarInst) {
+    const l = lidarInst.status();
+    parts.push(`lidar ${l.answered} answered of ${l.requests} asked`
+               + (l.noData ? `, ${l.noData} "no data"` : '') + (l.errors ? `, ${l.errors} failed (${l.lastError})` : ''));
+  } else parts.push(lidarOn() ? 'lidar never asked' : 'lidar off in settings');
+  if (terrainGridInst) {
+    const g = terrainGridInst.status();
+    parts.push(`terrain map ${g.blocks} block${g.blocks === 1 ? '' : 's'}`
+               + (g.errors ? `, ${g.errors} failed (${g.lastError})` : ''));
+  }
+  return `hills: ${parts.join('; ')}`;
+}
 /** Grade over the last 100 m from the terrain map, or null when it is not known. Never GPS altitude. */
 // Lidar first (a short ramp is a ramp), the 90 m terrain grid where lidar has nothing yet.
 const currentGrade = () => {
@@ -3418,6 +3450,18 @@ function tickCoach(t, pace, trusted, { running = true, govern = null } = {}) {
     S.hrLostAnnounced = false;
     log('armband is reporting again', 'on');
   }
+  // Heart rate the link keeps having to rescue (see PATCHY_REPAIRS): the band itself is stuck, and
+  // only turning it off and on fixes that. Said once, again at most every ten minutes.
+  if (sn && Date.now() - (S.patchySaidAt || 0) > 600000) {
+    const n = hrRepairs([...(S.linkHistory || []), ...(sn.events || [])], Date.now());
+    if (n >= PATCHY_REPAIRS) {
+      S.patchySaidAt = Date.now();
+      log(`heart rate keeps cutting out (${n} repairs in 2 min) — the band is stuck, not the phone: `
+          + 'turn the armband off and on with its button. If a watch or Polar Flow is connected to it, '
+          + 'disconnect that.', 'stop');
+      say('Heart rate keeps cutting out. Turn the armband off, and on again.');
+    }
+  }
 
   const paceEv = S.monitor.update(t, pace,
                                   { grade: currentGrade() ?? 0, paceTrusted: trusted, running });
@@ -4851,13 +4895,14 @@ $('go').onclick = () => {
             for (const p of S.pathGrade.pts.slice(-6).reverse()) {
               if (lp.elevationAt(p.lat, p.lon) == null) lp.ensure(p.lat, p.lon);
             }
-            // Said, at most once a minute: a grade that has gone unknown should say why.
-            const err = lp.status().lastError;
-            if (err && err !== S.lidarErr && Date.now() - (S.lidarErrAt || 0) > 60000) {
-              S.lidarErr = err;
-              S.lidarErrAt = Date.now();
-              log(`hills: elevation lookups failing (${err}) — grade unknown until they answer`, 'dim');
-            }
+          }
+          // Said, at most once a minute: a grade that has gone unknown should say why. 9 December
+          // had no grade for the whole run and nothing in the record to say which service let it down.
+          const why = hillTrouble();
+          if (why && why !== S.lidarErr && Date.now() - (S.lidarErrAt || 0) > 60000) {
+            S.lidarErr = why;
+            S.lidarErrAt = Date.now();
+            log(`hills: ${why} — grade unknown until they answer`, 'dim');
           }
         }
       }
@@ -5230,6 +5275,9 @@ function finish(msg) {
   clearInterval(S.autosaveId);
   clearInterval(S.batteryId);
   stopSpeechWatchdog();
+  if (S.samples.length && S.mode !== 'rehearse') {
+    try { log(hillReport(), 'dim'); } catch { /* a report line is never worth losing the run over */ }
+  }
   // File it before anything else. Everything below is presentation; this is the run.
   let stats = null;
   if (S.samples.length && S.mode !== 'rehearse') {

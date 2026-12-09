@@ -202,6 +202,23 @@ export const RECONNECT_ATTEMPT_MS = 8000;
  * intervals during a morning check -- and the page is told, so it can check what only it knows
  * about (the band's own memory recording, see polar-offline.js).
  */
+/**
+ * Heart rate the link keeps having to repair: this many re-subscribes or rebuilds inside the window.
+ *
+ * 9 December: for the first sixteen minutes the band sent nothing on its own -- each re-subscribe
+ * pulled out one reading, then silence for eight seconds, then the next re-subscribe: 90 of them,
+ * and five full reconnects that changed nothing. What ended it was the band going off and on again
+ * (it would not connect for 20 s, then reported 0, then streamed perfectly for the rest of the run).
+ * No repair the phone can make fixes that, so past this count the athlete is told what does.
+ */
+export const PATCHY_WINDOW_MS = 120000;
+export const PATCHY_REPAIRS = 6;
+const REPAIR_KINDS = new Set(['hr-resubscribe', 'stalled', 'resubscribe-failed']);
+/** Link repairs to heart rate in the window ending at `now`, from a sensor's `events`. */
+export function hrRepairs(events, now, windowMs = PATCHY_WINDOW_MS) {
+  return (events || []).filter(e => REPAIR_KINDS.has(e.kind) && e.at > now - windowMs && e.at <= now).length;
+}
+
 /// A gap this long between two supervisor ticks (every 2 s) means the page was frozen, not the band.
 export const FREEZE_GAP_MS = 15000;
 

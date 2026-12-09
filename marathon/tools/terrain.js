@@ -79,6 +79,7 @@ export class TerrainGrid {
     this.pending = new Set();
     this.failedAt = new Map();
     this.requests = 0;
+    this.errors = 0;
     this.lastError = null;
   }
 
@@ -146,6 +147,7 @@ export class TerrainGrid {
       }
     }).catch(e => {
       this.failedAt.set(key, this.now());
+      this.errors += 1;
       this.lastError = String(e && e.message || e);
     }).finally(() => { this.pending.delete(key); });
   }
@@ -186,7 +188,7 @@ export class TerrainGrid {
 
   status() {
     return { blocks: this.blocks.size, pending: this.pending.size, requests: this.requests,
-             failures: this.failedAt.size, lastError: this.lastError };
+             errors: this.errors, failures: this.failedAt.size, lastError: this.lastError };
   }
 }
 
@@ -306,7 +308,9 @@ export class LidarPath {
     this.pending = new Set();
     this.failedAt = new Map();
     this.requests = 0;
+    this.answered = 0;
     this.noData = 0;
+    this.errors = 0;
     this.lastError = null;
   }
 
@@ -322,6 +326,9 @@ export class LidarPath {
     if (!this.blocks.has(key)) {
       let obj = {};
       if (this.store) { try { obj = JSON.parse(this.store.getItem(key) || '{}') || {}; } catch { obj = {}; } }
+      // A stored "no data" is not trusted: earlier versions kept the service's no-data answer for
+      // good, and a service that says it for a busy minute must not blank a route forever.
+      for (const k of Object.keys(obj)) if (obj[k] == null) delete obj[k];
       this.blocks.set(key, obj);
     }
     return { key, obj: this.blocks.get(key) };
@@ -344,13 +351,20 @@ export class LidarPath {
     p.then(json => {
       const v = Number(json && json.value);
       if (!Number.isFinite(v)) throw new Error('unexpected lidar response');
-      // The service answers -1000000 outside its coverage: a fact about the place, kept as such.
-      const val = v < -1000 ? null : Math.round(v * 100) / 100;
-      if (val == null) this.noData += 1;
-      obj[ck] = val;
+      // The service answers -1000000 outside its coverage -- and, for a while, inside it when it is
+      // struggling. Not remembered: asked again after retryAfterMs, like a failure. Kept, it would
+      // have blanked the grade on that stretch of road for every run after.
+      if (v < -1000) {
+        this.noData += 1;
+        this.failedAt.set(ck, this.now());
+        return;
+      }
+      obj[ck] = Math.round(v * 100) / 100;
+      this.answered += 1;
       if (this.store) { try { this.store.setItem(key, JSON.stringify(obj)); } catch { /* full */ } }
     }).catch(e => {
       this.failedAt.set(ck, this.now());
+      this.errors += 1;
       this.lastError = String(e && e.message || e);
     }).finally(() => { this.pending.delete(ck); });
   }
@@ -364,8 +378,9 @@ export class LidarPath {
   }
 
   status() {
-    return { requests: this.requests, pending: this.pending.size, noData: this.noData,
-             failures: this.failedAt.size, lastError: this.lastError };
+    return { requests: this.requests, answered: this.answered, pending: this.pending.size,
+             noData: this.noData, errors: this.errors, failures: this.failedAt.size,
+             lastError: this.lastError };
   }
 }
 

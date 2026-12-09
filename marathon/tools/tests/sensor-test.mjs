@@ -966,3 +966,17 @@ console.log('\nAll sensor tests passed.');
   s.dispose();
   console.log('  ok  waking from a frozen page does not restart the motion stream');
 }
+
+{
+  // 9 December: a re-subscribe every 8-10 s for sixteen minutes, one reading out of each.
+  const { hrRepairs, PATCHY_REPAIRS, PATCHY_WINDOW_MS } = await import('../sensor.js');
+  const t0 = 1_000_000;
+  const patchy = [83, 93, 101, 111, 121, 131, 141].map(s => ({ at: t0 + s * 1000, kind: 'hr-resubscribe' }));
+  assert.ok(hrRepairs(patchy, t0 + 141000) >= PATCHY_REPAIRS, 'seven in a minute is patchy');
+  // 5 December: one re-subscribe, one page wake, one motion restart -- a normal run.
+  const fine = [{ at: t0, kind: 'hr-resubscribe' }, { at: t0 + 5000, kind: 'page-woke' },
+                { at: t0 + 9000, kind: 'acc-restart' }, { at: t0 + 30000, kind: 'stalled' }];
+  assert.ok(hrRepairs(fine, t0 + 30000) < PATCHY_REPAIRS);
+  assert.equal(hrRepairs(patchy, t0 + 141000 + PATCHY_WINDOW_MS + 1000), 0, 'old repairs age out');
+  console.log('  ok  heart rate the link keeps rescuing is told apart from the odd repair');
+}
