@@ -555,3 +555,20 @@ console.log('\nAll hr-blocks tests passed.');
   assert.ok(Math.abs(b.summary().peakDelayMedianS - 12) <= 1, String(b.summary().peakDelayMedianS));
   console.log('  ok  the armband delay after each block is measured and kept (12 s)');
 }
+
+{
+  // In a hurry: Skip warm-up starts the first block on the next second, and only from the warm-up.
+  const b = new HrBlocks({ ceilingBpm: CEIL, floorBpm: FLOOR, runBlockS: 120, walkS: 120 });
+  for (let t = 0; t < 40; t++) assert.equal(b.update(t, 100), null);
+  assert.equal(b.phase, Phase.WARMUP);
+  assert.equal(b.skipWarmup(), true);
+  const ev = b.update(40, 100);
+  assert.equal(ev.phase, Phase.RUN); assert.equal(ev.rep, 1); assert.equal(ev.reason, 'warm-up skipped');
+  assert.equal(b.skipWarmup(), false, 'not from a run');
+  assert.equal(b.summary().warmupSkippedAtS, 40);
+  // Without a heart rate as well.
+  const c = new HrBlocks({ ceilingBpm: CEIL, floorBpm: FLOOR, runBlockS: 120, walkS: 120 });
+  c.update(0, null); c.skipWarmup();
+  assert.equal(c.update(1, null).phase, Phase.RUN);
+  console.log('  ok  the warm-up can be skipped, and only the warm-up');
+}

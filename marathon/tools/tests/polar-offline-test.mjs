@@ -775,6 +775,10 @@ function hrFile(start, hrs) {
   // since, keepZero.
   const later = await fetchOfflineHr(c, { since: new Date(base + 2000), keepZero: true });
   assert.deepEqual(later.samples.map(s => s.hr), [0, 143, 144, 145]);
+  // A run starting mid-read stops it at the next file (9 December), and before anything if already running.
+  let asks = 0;
+  await assert.rejects(fetchOfflineHr(c, { shouldStop: () => ++asks > 1 }), /a run started/);
+  await assert.rejects(fetchOfflineHr(c, { shouldStop: () => true }), /a run started/);
   // Then delete both HR recordings; the ACC one stays.
   const results = await removeRecordings(c, entries);
   assert.ok(results.every(r => r.ok));

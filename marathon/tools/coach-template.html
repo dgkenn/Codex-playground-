@@ -104,6 +104,11 @@
   /* Solid, not outlined: mid-run this is the one control that matters, and it has to read as Stop
      at a glance on a phone in a hand that is moving. */
   button.go.stop { background: var(--stop); border-color: var(--stop); color: #1A0808; }
+  /* The warm-up's big button: skips to the first block. Blue (a choice, not an alarm), and Stop
+     moves to a smaller outlined button under it. */
+  button.go.skip { background: var(--slow); border-color: var(--slow); color: #08101A; }
+  button.go.minor { margin-top: .5rem; padding: .7rem; font-size: .95rem;
+                    background: transparent; color: var(--stop); border-color: var(--stop); }
 
   .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
   .seg { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 10px;
@@ -312,6 +317,7 @@
         <button id="w-mill" aria-pressed="false">Treadmill</button>
       </div>
       <button id="starttoday" class="go">Start</button>
+      <button id="stoptoday" class="go minor hide">Stop run</button>
       <button id="todaybt" class="tiny" style="margin-top:.5rem;width:100%">Armband: not connected — tap to connect</button>
       <!-- Morning readiness: five minutes lying still on waking, the armband's beat-to-beat
            intervals. Decides whether today keeps its extra blocks. See readiness.js. -->
@@ -524,6 +530,7 @@
       </section>
 
       <button id="go" class="go">Start</button>
+      <button id="stopgo" class="go minor hide">Stop</button>
     </div>
   </details>
 
@@ -554,7 +561,10 @@
           <label style="flex:1">against your music
             <select id="audiosession" style="width:100%"></select></label>
         </div>
-        <p class="note" style="margin-top:.6rem" id="audiosessionnote"></p>
+        <button id="audiotest" class="tiny" style="margin-top:.5rem;width:100%">Test over my music: a chime, then a spoken cue</button>
+        <p class="note" style="margin-top:.4rem">Start YouTube first, come back here, tap the test, and
+          listen: if the music stops or does not come back, pick another option above and test again.</p
+        >        <p class="note" style="margin-top:.6rem" id="audiosessionnote"></p>
         <label class="note" style="display:flex;gap:.4rem;align-items:center;margin-top:.7rem">
           <input id="voicecoach" type="checkbox" checked> spoken coaching while running
         </label>
@@ -1875,22 +1885,47 @@ function renderToday() {
  * the page -- so ending a run meant scrolling past everything to find it. The button the run was
  * started from is the one it is stopped from.
  */
+/** Is the run in its warm-up walk, which the big button can skip? */
+const inWarmup = () => !!(S.running && S.hrBlocks && S.hrBlocks.phase === 'warmup');
+
+/**
+ * The big buttons follow the run: Start, then -- through the warm-up walk -- "Skip warm-up" with Stop
+ * as a smaller button under it, then Stop.
+ */
 function syncStopButton() {
-  const b = $('starttoday');
+  const b = $('starttoday'), warm = inWarmup();
   if (S.running) {
     b.disabled = false;
-    b.textContent = 'Stop run';
-    b.classList.add('stop');
+    b.textContent = warm ? 'Skip warm-up — start running' : 'Stop run';
+    b.classList.toggle('stop', !warm);
+    b.classList.toggle('skip', warm);
   } else {
-    b.classList.remove('stop');
+    b.classList.remove('stop', 'skip');
   }
+  $('stoptoday').classList.toggle('hide', !warm);
+  $('stopgo').classList.toggle('hide', !warm);
+  if (S.running) {
+    $('go').textContent = warm ? 'Skip warm-up — start running' : 'Stop';
+    $('go').classList.toggle('stop', !warm);
+    $('go').classList.toggle('skip', warm);
+  } else $('go').classList.remove('skip');
 }
+
+/** Skip the rest of the warm-up: the first run block starts on the next tick. */
+function skipWarmup() {
+  if (!S.hrBlocks || !S.hrBlocks.skipWarmup()) return;
+  log('warm-up skipped — first block starting', 'on');
+  syncStopButton();
+}
+$('stoptoday').onclick = () => { if (S.running) finish('Stopped.'); };
+$('stopgo').onclick = () => { if (S.running) finish('Stopped.'); };
 
 $('starttoday').onclick = () => {
   // Inside the tap, before anything async, or iOS refuses to make a sound for the rest of the run.
   audio();
   // With the day picker on this card, a stray tap mid-run is no longer unlikely -- and loading a
   // session replaces the one the run is being judged against.
+  if (inWarmup()) { skipWarmup(); return; }
   if (S.running) { finish('Stopped.'); return; }
   const s = focusSession();
   if (!loadSession(s)) { log('That day is not a session the app can run.', 'fast'); return; }
@@ -2888,6 +2923,14 @@ function savePending(xs) { try { localStorage.setItem(BACKFILL_KEY, JSON.stringi
 async function startBandRecording() {
   if (!S.running || S.bandRecording || !(S.sensor && S.sensor.connected)) return;
   if (!bandMemoryOn()) return;
+  // A read of the band's memory still going (it stops at the next file once a run starts): let it
+  // finish before asking the band for anything else. Two conversations at once with the band is how
+  // 9 December started.
+  if (backfilling) {
+    log('finishing a read of the band\'s memory before starting its recording', 'dim');
+    for (let i = 0; i < 40 && backfilling; i++) await new Promise(r => setTimeout(r, 500));
+    if (!S.running || S.bandRecording || !(S.sensor && S.sensor.connected)) return;
+  }
   const startedAt = new Date(S.startedAt).toISOString();
   try {
     const r = await withTimeout((async () => startOfflineHr(await S.sensor.pmdPort()))(), 15000,
@@ -2910,9 +2953,14 @@ function bandRecordingEnded() {
   setTimeout(() => backfillFromBand(), 6 * 60000);
 }
 
+/// After connecting with nothing running, wait this long before reading the band's memory. Connecting
+/// is usually the minute before Start, and a read in progress when Start is tapped is a second
+/// conversation with the band at the worst moment (see fetchOfflineHr). After a run the reads are
+/// timed from Finish instead (bandRecordingEnded).
+const BACKFILL_AFTER_CONNECT_MS = 90000;
 function afterArmbandConnected() {
   if (S.running) startBandRecording();
-  else setTimeout(() => backfillFromBand(), 3000);
+  else setTimeout(() => backfillFromBand(), BACKFILL_AFTER_CONNECT_MS);
 }
 
 /** Holes in an archived session: grid points with no heart rate, and grid points never written. */
@@ -2954,7 +3002,7 @@ async function backfillPending(ready) {
   if (await offlineHrActive(port) && !S.running) await stopOfflineHr(port);
   if (S.running) return;
   const files = await S.sensor.fileClient();
-  const { samples, entries } = await fetchOfflineHr(files);
+  const { samples, entries } = await fetchOfflineHr(files, { shouldStop: () => S.running });
   const keep = [];
   for (const p of ready) {
     const c = sessions.get(p.startedAt.replace(/[^0-9A-Za-z]/g, ''));
@@ -4253,6 +4301,7 @@ function tickIntervals(t) {
     const fresh = sn && sn.hrFresh();
     const ev = S.hrBlocks.update(t, fresh ? sn.hr : null, { hrFresh: !!fresh, grade: currentGrade() });
     if (!ev) return;
+    if (ev.previous === 'warmup') syncStopButton();      // Skip warm-up becomes Stop
     if (ev.phase === 'done') { finish('Session complete.'); return; }
     // The body ended the running (`not recovering`) or the plan's own block count was reached
     // (`blocks done`) -- either way the RUNNING is over but the recording is not: for this athlete
@@ -4573,6 +4622,7 @@ const SESSION_LABELS = {
   'transient-solo': 'Pause the music, resume after',
   'playback': 'Take over the audio',
   'auto': 'Let the browser decide',
+  'ambient': 'Mix with the music (the silent switch mutes it)',
 };
 for (const t of AUDIO_SESSION_TYPES) {
   const o = document.createElement('option');
@@ -4609,6 +4659,12 @@ $('voicecoach').onchange = e => {
 };
 
 applySessionType(localStorage.getItem('band.audiosession') || DEFAULT_AUDIO_SESSION);
+$('audiotest').onclick = () => {
+  audio();                                   // inside the tap
+  play('attend');
+  setTimeout(() => say('Run. Block 1 of 5. This is how a cue sounds over your music.'), 900);
+  log(`audio test with "${SESSION_LABELS[$('audiosession').value] || $('audiosession').value}"`, 'dim');
+};
 $('audiosession').onchange = e => {
   audio();
   applySessionType(e.target.value);
@@ -4725,6 +4781,7 @@ $('maptiles').onchange = e => {
 addEventListener('resize', () => { if (S.track.path.length > 1) drawMap(); });
 
 $('go').onclick = () => {
+  if (inWarmup()) return skipWarmup();
   if (S.running) return finish('Stopped.');
   // Inside the tap, before anything else: iOS only asks for motion permission from a tap.
   enableMotion();
@@ -4855,7 +4912,7 @@ $('go').onclick = () => {
   if (S.hrBlocksNote) log(S.hrBlocksNote, 'on');
   lastLogMsg = null; lastLogRow = null; lastLogCount = 1;
   if (S.mode !== 'rehearse') {
-    log('keep this screen in front — opening another app (Polar Flow included) pauses the recording', 'dim');
+    log('keep this screen in front — start your music BEFORE tapping Start: opening another app (YouTube, Polar Flow) pauses the recording', 'dim');
     S.bandRecording = false;
     S.linkHistory = [];
     if (S.sensor) S.sensor.urgent = true;
@@ -5329,6 +5386,7 @@ function finish(msg) {
   keepAwake(false);
   $('go').textContent = 'Start';
   $('go').classList.remove('stop');
+  syncStopButton();
   renderToday();
   $('copy').disabled = S.samples.length === 0;
   $('copyfull').disabled = S.samples.length === 0;

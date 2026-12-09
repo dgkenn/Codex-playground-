@@ -40,9 +40,14 @@ export const RATE = 44100;
  * Not a silent upgrade, because the risk runs the other way: `ambient` — the obvious "mix with
  * others" answer — is the one category the hardware silent switch mutes, which is the exact bug this
  * whole file was written to fix. So the type is a setting, it is reported in the diagnostics, and it
- * can be changed on the phone without a new build. `ambient` is deliberately not offered.
+ * can be changed on the phone without a new build.
+ *
+ * `ambient` is offered last, labelled with its cost: 9 December, YouTube in the background was cut
+ * by the cues under the default. WebKit maps `transient` to the ambient category anyway (bug 264473),
+ * so whether the two differ in Bluefy is for the phone to say -- the settings' test button plays a
+ * chime and a spoken line so each can be tried over the music.
  */
-export const AUDIO_SESSION_TYPES = ['transient', 'transient-solo', 'playback', 'auto'];
+export const AUDIO_SESSION_TYPES = ['transient', 'transient-solo', 'playback', 'auto', 'ambient'];
 export const DEFAULT_AUDIO_SESSION = 'transient';
 
 /**

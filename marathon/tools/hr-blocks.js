@@ -282,6 +282,17 @@ export class HrBlocks {
   elapsed(tS) { return this.phaseStartT == null ? 0 : tS - this.phaseStartT; }
 
   /**
+   * Skip the rest of the warm-up walk: the next update starts the first run block. Only meaningful
+   * during the warm-up; returns whether it will happen. The walks BETWEEN blocks cannot be skipped --
+   * they are what lets heart rate govern the next block.
+   */
+  skipWarmup() {
+    if (this.phase !== BlockPhase.WARMUP) return false;
+    this._skipWarmup = true;
+    return true;
+  }
+
+  /**
    * Feed one second.
    *
    * Returns null when nothing changes, or `{phase, previous, reason, rep, block}` at a transition.
@@ -324,6 +335,11 @@ export class HrBlocks {
     const el = this.elapsed(tS);
 
     if (this.phase === BlockPhase.WARMUP) {
+      // The athlete asked to skip it (in a hurry, already warm): the first block starts now.
+      if (this._skipWarmup) {
+        this.warmupSkippedAtS = el;
+        return this._to(BlockPhase.RUN, tS, 'warm-up skipped', live);
+      }
       // Long enough to have settled, and either at the floor or out of patience. A warm-up that
       // waits forever for a floor the athlete cannot reach while walking is a session that never
       // starts, which is the same failure as a coach that never speaks.
@@ -606,6 +622,8 @@ export class HrBlocks {
       // What the judge needs to tell "the body ended this" from "the plan's own end" from "the
       // athlete stopped" -- three different verdicts, identical block lists.
       endedBy: this._endedBy,
+      // Seconds of warm-up walked before the athlete skipped the rest; absent when it ran its course.
+      ...(this.warmupSkippedAtS != null ? { warmupSkippedAtS: this.warmupSkippedAtS } : {}),
       // Seconds actually spent under governance inside run blocks, split by which side of the
       // ceiling they were on. `runningS` alone cannot tell a block that grazed the ceiling once from
       // one that spent half its length over it.

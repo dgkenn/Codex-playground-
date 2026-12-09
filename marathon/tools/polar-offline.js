@@ -869,11 +869,17 @@ export function parseOfflineHrFile(fileBytes, { startIndex = 0, startMs = null }
  * recording usually means the band has not written the file yet (up to five minutes, per Polar).
  * Polar recommends stopping the recording before reading it.
  */
-export async function fetchOfflineHr(psftp, { since = null, keepZero = false } = {}) {
+export async function fetchOfflineHr(psftp, { since = null, keepZero = false, shouldStop = () => false } = {}) {
   const sinceMs = since == null ? -Infinity : +since;
+  // Checked between files: a run starting mid-read must get the band back at once. 9 December began
+  // with a read of the band's memory still going when Start was tapped -- the link dropped a second
+  // in, and the band then sent heart rate only when asked for sixteen minutes.
+  const check = () => { if (shouldStop()) throw new Error('stopped: a run started'); };
+  check();
   const entries = (await listOfflineRecordings(psftp)).filter(e => e.type === 'HR');
   const recordings = [], all = [];
   for (const entry of entries) {
+    check();
     const files = await fetchRecordingFiles(psftp, entry);
     let startMs = null, index = 0;
     const info = { entry, startMs: null, count: 0, errors: [], truncated: false, dirMinusHeaderMs: null };

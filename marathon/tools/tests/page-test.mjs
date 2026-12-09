@@ -408,13 +408,24 @@ async function openAll(page) {
   assert.match(before, /^Start /, `before a run it is Start: "${before}"`);
   await page.click('#starttoday');
   await page.waitForTimeout(400);
+  // Through the warm-up walk it skips the warm-up (9 December: "if I'm in a hurry"), with Stop
+  // under it; once running, it is Stop.
+  const warm = (await page.textContent('#starttoday')).trim();
+  assert.equal(warm, 'Skip warm-up — start running', `during the warm-up it skips it: "${warm}"`);
+  assert.equal(await page.isVisible('#stoptoday'), true, 'Stop sits under it');
+  // Picking another day mid-run must not take Stop away.
+  await page.click('#todaystrip button:first-child');
+  await page.waitForTimeout(100);
+  assert.equal(await page.isVisible('#stoptoday'), true);
+  await page.click('#starttoday');
+  await page.waitForTimeout(1500);
   const during = (await page.textContent('#starttoday')).trim();
-  assert.equal(during, 'Stop run', `during a run it is Stop: "${during}"`);
+  assert.equal(during, 'Stop run', `after the skip it is Stop: "${during}"`);
+  assert.equal(await page.isVisible('#stoptoday'), false);
   assert.ok(await page.$eval('#starttoday', b => b.classList.contains('stop') && !b.disabled),
     'and it is the red, enabled stop style');
   const bg = await page.$eval('#starttoday', b => getComputedStyle(b).backgroundColor);
   assert.match(bg, /rgb\(232, 110, 110\)/, `solid red, not outlined: ${bg}`);
-  // Picking another day mid-run must not take Stop away.
   await page.click('#todaystrip button:first-child');
   await page.waitForTimeout(100);
   assert.equal((await page.textContent('#starttoday')).trim(), 'Stop run');
@@ -426,7 +437,7 @@ async function openAll(page) {
   assert.equal((await page.textContent('#go')).trim(), 'Start', 'and the lower button agrees');
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(250);
-  console.log(`  ok  the Today button becomes a red Stop run during a run and stops it ("${before}" → "${during}")`);
+  console.log(`  ok  the Today button skips the warm-up, then becomes a red Stop run and stops it ("${before}" → "${warm}" → "${during}")`);
 }
 
 // --- talk-test answers move the ceiling ------------------------------------------------------------
@@ -652,7 +663,7 @@ async function openAll(page) {
   await fp.clock.runFor(2000);
   const lines = await fp.$$eval('#log div', ds => ds.map(d => d.textContent));
   assert.ok(lines.some(l => /paused for 16 min/.test(l)), `the gap is named: ${JSON.stringify(lines.slice(0, 4))}`);
-  await fp.click('#starttoday');
+  await fp.click('#stoptoday')            // still in the warm-up: Stop is under Skip;
   await fp.clock.runFor(500);
   await fp.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
   const verdict = (await fp.textContent('#statsverdict')).replace(/\s+/g, ' ');
@@ -1056,14 +1067,15 @@ async function openAll(page) {
     assert.equal(await sp.inputValue('#runmin'), '2',
       'a rest day must not seed the ladder at rung 0 (1 min blocks) -- the plan prescribes 2 min');
     assert.equal(await sp.inputValue('#reps'), '7');
-    assert.equal(await T(sp, '#go'), 'Stop', 'Start must actually start it');
+    assert.match(await T(sp, '#go'), /^(Stop|Skip warm-up)/, 'Start must actually start it');
     assert.equal(await sp.getAttribute('#m-intervals', 'aria-pressed'), 'true',
       'and in the mode the picked session belongs to');
     // A stray tap on the day strip mid-run must not swap the session being judged for another, and
     // must leave the card's button as Stop (it is the Stop button during a run now).
     await (await strip(sp))[5].click();
-    assert.equal(await T(sp, '#starttoday'), 'Stop run', 'the card keeps its Stop button');
-    assert.equal(await T(sp, '#go'), 'Stop', 'the run must carry on');
+    assert.match(await T(sp, '#starttoday'), /^(Stop run|Skip warm-up)/, 'the card keeps its run button');
+    assert.equal(await sp.isVisible('#stoptoday'), true, 'and its Stop');
+    assert.match(await T(sp, '#go'), /^(Stop|Skip warm-up)/, 'the run must carry on');
     // Which day's session is actually running is recorded in the diagnostics. The run was started
     // from Sunday, and the stray tap above selected Saturday: the session in force must still be
     // Sunday's, or the run would be judged against a session the athlete never started.
@@ -1073,7 +1085,7 @@ async function openAll(page) {
     const diag = JSON.parse(await sp.inputValue('#diagtext'));
     assert.equal(diag.session.plannedDay, 'Sun',
       `the run must stay the session it was started as: ${JSON.stringify(diag.session)}`);
-    await sp.click('#starttoday');
+    await sp.click('#stoptoday');
     assert.equal(await T(sp, '#go'), 'Start', 'the card\'s Stop button ends the run');
     console.log('  ok  Start runs the picked day with the plan\'s own ladder rung, and a stray tap '
               + 'mid-run changes nothing');
@@ -1727,7 +1739,7 @@ async function openAll(page) {
   assert.ok((await mp.evaluate(() => window.__writes)).some(w => w[0] === 0x02 && w[1] === 0x8E),
     'Start also starts the band recording heart rate to its own memory');
   assert.ok(after.some(l => /recording heart rate to its own memory/.test(l)), 'and says so');
-  await mp.click('#go');
+  await mp.click('#stopgo');
   // After the run the band's memory is read back. This fake has no file service, so the attempt
   // must fail quietly, be counted, and leave the session as it was.
   await mp.clock.runFor(16000);
@@ -1784,6 +1796,10 @@ async function openAll(page) {
   await lp.click('#go');
   const beat = async n => { for (let i = 0; i < n; i++) { await lp.evaluate(() => window.__hr(112)); await lp.clock.runFor(1000); } };
   await beat(20);
+  // Through the warm-up the big button skips it, and Stop moves under it.
+  assert.match(await lp.textContent('#go'), /Skip warm-up/);
+  assert.match(await lp.textContent('#starttoday'), /Skip warm-up/);
+  assert.equal(await lp.isVisible('#stopgo'), true);
   const before = await lp.evaluate(() => window.__connects);
   await lp.evaluate(() => window.__drop());
   await beat(5);
@@ -1809,6 +1825,14 @@ async function openAll(page) {
   await lp.clock.runFor(25000);
   assert.ok((await lp.$$eval('#log div', ds => ds.map(d => d.textContent))).some(lost), 'a real loss is');
   await beat(3);
+  // Skip warm-up: the first block starts on the next second, and the big button is Stop again.
+  await lp.click('#go');
+  await beat(2);
+  const skipped = await lp.$$eval('#log div', ds => ds.map(d => d.textContent));
+  assert.ok(skipped.some(l => /warm-up skipped/.test(l)) && skipped.some(l => /Run — block 1/.test(l)),
+    `skipping starts block 1: ${JSON.stringify(skipped.slice(-4))}`);
+  assert.equal(await lp.textContent('#go'), 'Stop');
+  assert.equal(await lp.isVisible('#stopgo'), false);
   await lp.click('#go');
   await lp.clock.runFor(500);
   const rec = await lp.evaluate(() => {
@@ -1945,7 +1969,7 @@ async function openAll(page) {
   const lines = await page.$$eval('#log div', ds => ds.map(d => d.textContent));
   assert.ok(lines.some(l => /heart rate calls the blocks — each ends at \d+ bpm/.test(l)),
     `Start under HR governance must log the ceiling it is running to: ${JSON.stringify(lines.slice(0, 5))}`);
-  await page.click('#go');
+  await page.click('#stopgo');
   await page.waitForTimeout(200);
   console.log('  ok  starting run/walk under heart-rate governance logs the ceiling it is running to');
 }
