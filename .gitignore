@@ -1,5 +1,7 @@
 # local Claude Code harness state (settings, worktree admin) -- not project content
-.claude/
+.claude/*
+# ...except skills, which every session in this repo should load (marathon/watch uses ios-without-mac).
+!.claude/skills/
 
 # Installed locally for the browser-level page test (tools/tests/page-test.mjs), which skips
 # without it. Not project content.

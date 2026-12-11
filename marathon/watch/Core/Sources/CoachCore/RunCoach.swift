@@ -1,0 +1,123 @@
+// One run, second by second: the block controller's decisions turned into cues for the wrist, and
+// everything recorded for the session file. The watch target only reads sensors, plays haptics and
+// draws; every decision is here, where `swift test` can reach it on Linux.
+
+import Foundation
+
+/// Something to tell the athlete. The watch maps each to a haptic (and the screen).
+public enum Cue: Equatable, Sendable {
+    /// A run block starts. `extra` when it is one of the blocks that make up running the ceiling cut.
+    case run(rep: Int, of: Int, extra: Bool)
+    /// Walk: the block ended (`reason`: full, ceiling, time...).
+    case walk(reason: String)
+    /// The running is over: walk the cool-down, press Stop when done.
+    case cooldown(reason: String)
+    /// Heart rate is heading for the ceiling (once a block), so the block is not cut short.
+    case easeOff(hr: Int)
+    /// No heart rate for `lostAfterS`: the blocks fall back to the clock.
+    case hrLost
+    case hrBack
+}
+
+public final class RunCoach {
+    public let plan: RunPlan
+    public let blocks: HrBlocks
+    public let recorder: SessionRecorder
+    /// Seconds without a reading before the athlete is told heart rate is lost.
+    public var lostAfterS: Double = 20
+    /// Warn this far below the ceiling.
+    public var easeOffMarginBpm: Double = 5
+
+    private var easedThisBlock = false
+    private var hrLostSaid = false
+    private var lastHrT: Double?
+    private var hadHr = false
+    private(set) public var lastT: Double = 0
+    private(set) public var lastHr: Double?
+
+    public init(plan: RunPlan, startedAt: Date, lagS: Double = 10, device: String = "Apple Watch") {
+        self.plan = plan
+        blocks = plan.makeBlocks(lagS: lagS)
+        recorder = SessionRecorder(startedAt: startedAt, plan: plan, device: device)
+        recorder.log(0, "heart rate calls the blocks — each ends at \(Int(plan.ceilingBpm)) bpm or "
+                       + "\(RunPlan.minutesText(plan.runMin)) min, walks down to \(Int(plan.floorBpm))")
+        if plan.warmupMin > 0 {
+            recorder.log(0, "warm-up — walk \(RunPlan.minutesText(plan.warmupMin)) min")
+        } else {
+            blocks.skipWarmup()
+        }
+        recorder.label(0, "")
+    }
+
+    public var phase: BlockPhase { blocks.phase }
+    public var rep: Int { blocks.rep }
+    public var phaseElapsed: Double { blocks.elapsed(lastT) }
+    public var isExtraBlock: Bool { blocks.rep > plan.reps }
+
+    /// Ask to skip the rest of the warm-up; the first block starts on the next tick.
+    @discardableResult
+    public func skipWarmup() -> Bool {
+        let ok = blocks.skipWarmup()
+        if ok { recorder.log(lastT, "warm-up skipped — first block starting") }
+        return ok
+    }
+
+    /// One second. `hr` only when the reading is fresh (the watch decides; a stale value is nil).
+    public func tick(t: Double, hr: Double?, distanceM: Double?) -> [Cue] {
+        lastT = t
+        var cues: [Cue] = []
+        let reading = (hr ?? 0) > 0 ? hr : nil
+        if let reading {
+            lastHrT = t
+            lastHr = reading
+            hadHr = true
+            if hrLostSaid {
+                hrLostSaid = false
+                recorder.log(t, "heart rate is back")
+                cues.append(.hrBack)
+            }
+        } else if hadHr, !hrLostSaid, let last = lastHrT, t - last >= lostAfterS {
+            hrLostSaid = true
+            recorder.log(t, "no heart rate for \(Int(t - last)) s — blocks on the clock until it is back")
+            cues.append(.hrLost)
+        }
+
+        if let tr = blocks.update(t: t, hr: reading) {
+            easedThisBlock = false
+            switch tr.phase {
+            case .run:
+                let extra = tr.rep > plan.reps
+                recorder.label(t, "run")
+                recorder.log(t, "Run — \(extra ? "extra block \(tr.rep - plan.reps)" : "block \(tr.rep)") (\(tr.reason))")
+                cues.append(.run(rep: tr.rep, of: plan.reps, extra: extra))
+            case .walk:
+                recorder.label(t, "walk")
+                recorder.log(t, "Walk — recover (\(tr.reason))")
+                cues.append(.walk(reason: tr.reason))
+            case .cooldown:
+                recorder.label(t, "walk")
+                recorder.log(t, "Walk — cool-down (\(tr.reason))")
+                cues.append(.cooldown(reason: tr.reason))
+            default:
+                break
+            }
+        }
+
+        if blocks.phase == .run, !easedThisBlock, reading != nil, let a = blocks.hrAhead,
+           a >= plan.ceilingBpm - easeOffMarginBpm, a < plan.ceilingBpm {
+            easedThisBlock = true
+            recorder.log(t, "“Ease off. Heart rate \(Int(reading!)).”")
+            cues.append(.easeOff(hr: Int(reading!)))
+        }
+
+        recorder.sample(t: t, hr: reading, distanceM: distanceM)
+        return cues
+    }
+
+    /// End the run and build the session file.
+    public func finish(t: Double) -> CompactSession {
+        blocks.finish(t: t)
+        recorder.log(t, "Stopped.")
+        return recorder.compact(summary: blocks.summary())
+    }
+}

@@ -1,0 +1,235 @@
+// The run as a file: the web app's compact session format (marathon/tools/session-format.js,
+// schema_version 2), so a watch run pastes into the same audit as a phone run, and the web app can
+// import it into the same history.
+//
+// Recorded at one hertz; the summary statistics are computed at that resolution, then the trace is
+// thinned to a five-second grid for transport -- the same rule as session-format.js.
+
+import Foundation
+
+public final class SessionRecorder {
+    public static let stepS = 5
+
+    public let startedAt: Date
+    public let plan: RunPlan
+    public let device: String
+
+    private(set) public var t: [Int] = []
+    private(set) public var hr: [Double?] = []
+    private(set) public var distanceM: [Double?] = []
+    private(set) public var labels: [SessionLabel] = []
+    private(set) public var logLines: [SessionLog] = []
+
+    public init(startedAt: Date, plan: RunPlan, device: String) {
+        self.startedAt = startedAt
+        self.plan = plan
+        self.device = device
+    }
+
+    public func sample(t seconds: Double, hr bpm: Double?, distanceM d: Double?) {
+        let s = Int(seconds.rounded())
+        if let last = t.last, s <= last { return }        // one sample per second, in order
+        t.append(s)
+        hr.append(bpm)
+        distanceM.append(d)
+    }
+
+    public func label(_ seconds: Double, _ text: String) {
+        if labels.last?.label == text { return }
+        labels.append(SessionLabel(t: Int(seconds.rounded()), label: text))
+    }
+
+    public func log(_ seconds: Double, _ msg: String) {
+        if logLines.count >= 400 { return }               // a fault that logs every second must not grow without bound
+        logLines.append(SessionLog(t: Int(seconds.rounded()), msg: msg))
+    }
+
+    /// Speed at sample `i`, m/s: distance over the last `windowS` seconds (the watch's distance arrives
+    /// in steps every few seconds, so a one-second difference is mostly zeros and jumps).
+    func speed(at i: Int, windowS: Int = 10) -> Double? {
+        guard let d1 = distanceM[i] else { return nil }
+        var j = i
+        while j > 0 && t[i] - t[j - 1] <= windowS { j -= 1 }
+        guard j < i, let d0 = distanceM[j], t[i] > t[j] else { return nil }
+        return max(0, (d1 - d0) / Double(t[i] - t[j]))
+    }
+
+    /// The latest speed (m/s), for the watch face.
+    public func currentSpeed() -> Double? { t.isEmpty ? nil : speed(at: t.count - 1) }
+
+    public func stats(summary: HrBlockSummary?) -> SessionStats {
+        let known = hr.compactMap { $0 }
+        let duration = (t.last ?? 0) - (t.first ?? 0)
+        let dist = distanceM.compactMap { $0 }.max() ?? 0
+        let moving = (0..<t.count).filter { (speed(at: $0) ?? 0) > 0.5 }.count
+        return SessionStats(
+            durationS: duration,
+            movingS: moving,
+            distanceM: Int(dist.rounded()),
+            avgPaceSecKm: dist > 50 && moving > 0 ? Double(moving) / (dist / 1000) : nil,
+            avgHr: known.isEmpty ? nil : Int((known.reduce(0, +) / Double(known.count)).rounded()),
+            maxHr: known.max().map { Int($0) },
+            minHr: known.min().map { Int($0) },
+            hrCoveragePct: t.isEmpty ? 0 : Int((100 * Double(known.count) / Double(t.count)).rounded()),
+            runningS: summary.map { Int($0.runningS.rounded()) },
+            source: "watch",
+            hrBlocks: summary.map { SessionHrBlocks($0, plan: plan) })
+    }
+
+    public func compact(summary: HrBlockSummary?) -> CompactSession {
+        let st = stats(summary: summary)
+        var gt: [Int] = [], ghr: [Int?] = [], gspd: [Int?] = []
+        let byT = Dictionary(t.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        let t0 = t.first ?? 0, tEnd = t.last ?? 0
+        var k = t0
+        while k <= tEnd {
+            var idx = byT[k]
+            var d = 1
+            while idx == nil && d < Self.stepS { idx = byT[k + d] ?? byT[k - d]; d += 1 }
+            if let i = idx {
+                gt.append(t[i] - t0)
+                ghr.append(hr[i].map { Int($0.rounded()) })
+                gspd.append(speed(at: i).map { Int(($0 * 10).rounded()) })
+            }
+            k += Self.stepS
+        }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return CompactSession(
+            schemaVersion: 2,
+            startedAt: iso.string(from: startedAt),
+            title: plan.title,
+            mode: "intervals",
+            surface: "road",
+            notes: "Recorded by Pace Coach on the \(device). Heart rate from the watch.",
+            stats: st,
+            stepS: Self.stepS,
+            t0: t0,
+            nFull: t.count,
+            t: gt,
+            hr: ghr,
+            spd: gspd,
+            grd: Array(repeating: nil, count: gt.count),
+            acc: Array(repeating: nil, count: gt.count),
+            labels: labels.map { SessionLabel(t: $0.t - t0, label: $0.label) },
+            route: [],
+            log: logLines,
+            plan: plan)
+    }
+}
+
+public struct SessionLabel: Codable, Equatable, Sendable {
+    public let t: Int
+    public let label: String
+
+    public init(t: Int, label: String) { self.t = t; self.label = label }
+
+    // [t, "label"], as session-format.js writes it.
+    public init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        t = try c.decode(Int.self)
+        label = try c.decode(String.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.unkeyedContainer()
+        try c.encode(t)
+        try c.encode(label)
+    }
+}
+
+public struct SessionLog: Codable, Equatable, Sendable {
+    public let t: Int
+    public let msg: String
+}
+
+public struct SessionHrBlocks: Codable, Equatable, Sendable {
+    public let runBlocks: Int
+    public let blocksPlanned: Int?
+    public let blocksFull: Int
+    public let blocksCut: Int
+    public let runningTargetS: Int?
+    public let runBlockTargetS: Int
+    public let runningS: Int
+    public let longestRunBlockS: Int
+    public let walkS: Int
+    public let peakRunHr: Int?
+    public let ceilingBpm: Int
+    public let floorBpm: Int
+    public let endedBy: String?
+    public let governedBy: String
+    public let warmupSkippedAtS: Int?
+
+    init(_ s: HrBlockSummary, plan: RunPlan) {
+        runBlocks = s.runBlocks
+        blocksPlanned = s.blocksPlanned
+        blocksFull = s.blocksFull
+        blocksCut = s.blocksCut
+        runningTargetS = s.runningTargetS.map { Int($0.rounded()) }
+        runBlockTargetS = Int((plan.runMin * 60).rounded())
+        runningS = Int(s.runningS.rounded())
+        longestRunBlockS = Int(s.longestRunBlockS.rounded())
+        walkS = Int(s.walkS.rounded())
+        peakRunHr = s.peakRunHr.map { Int($0.rounded()) }
+        ceilingBpm = Int(s.ceilingBpm.rounded())
+        floorBpm = Int(s.floorBpm.rounded())
+        endedBy = s.endedBy
+        governedBy = "hr"
+        warmupSkippedAtS = s.warmupSkippedAtS.map { Int($0.rounded()) }
+    }
+}
+
+public struct SessionStats: Codable, Equatable, Sendable {
+    public let durationS: Int
+    public let movingS: Int
+    public let distanceM: Int
+    public let avgPaceSecKm: Double?
+    public let avgHr: Int?
+    public let maxHr: Int?
+    public let minHr: Int?
+    public let hrCoveragePct: Int
+    public let runningS: Int?
+    public let source: String
+    public let hrBlocks: SessionHrBlocks?
+}
+
+/// The web app's compact session (session-format.js, schema_version 2), plus the plan it ran.
+public struct CompactSession: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let startedAt: String
+    public let title: String
+    public let mode: String
+    public let surface: String
+    public let notes: String
+    public let stats: SessionStats
+    public let stepS: Int
+    public let t0: Int
+    public let nFull: Int
+    public let t: [Int]
+    public let hr: [Int?]
+    public let spd: [Int?]
+    public let grd: [Int?]
+    public let acc: [Int?]
+    public let labels: [SessionLabel]
+    public let route: [[Double]]
+    public let log: [SessionLog]
+    public let plan: RunPlan
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion = "schema_version", startedAt = "started_at", title, mode, surface, notes, stats
+        case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan
+    }
+
+    /// The text to paste: one line, keys in a stable order.
+    public func json(pretty: Bool = false) -> String {
+        let enc = JSONEncoder()
+        enc.outputFormatting = pretty ? [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+                                      : [.sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? enc.encode(self) else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    public static func decode(_ data: Data) throws -> CompactSession {
+        try JSONDecoder().decode(CompactSession.self, from: data)
+    }
+}
