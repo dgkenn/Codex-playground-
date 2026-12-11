@@ -12,6 +12,10 @@ the repo root) before changing anything.
 - Shared logic: the `CoachCore` Swift package in `Core/` (Linux-testable; a Swift 6.2 toolchain unpacks to /opt in cloud sessions — `tools/ci.sh core-test` finds it)
   - `HrBlocks` — port of `marathon/tools/hr-blocks.js` (the JS is the reference; keep them in step)
   - `RunCoach` — per-second decisions → `Cue`s; `SessionRecorder` → `CompactSession`; `SessionStore`; `RunPlan`; `DiagnosticsLog`
+  - `Ladder` / `Progression` — the plan's 12 steps and progression.js (judge, headroom, step rules, talk-test offset); `CoachBook` — the step, limits, talk answers and one verdict per run (the iPhone's coach)
+  - `AltitudeGrade` + `HillCues` — barometric grade and climb (watch); `Cue.spoken` — the voice lines
+- iPhone: `CoachStore` judges arriving runs and pushes the new plan to the watch; tabs Coach, Runs (charts, map, splits, Copy for Claude), Trends, Diagnostics.
+- Watch: `WorkoutManager` (HealthKit workout, altimeter, GPS route, pause), `Voice` (ducks music, then releases it), rating after each run (RPE + talk test), `Outbox` for unsent runs.
 - `Shared/` is compiled into both apps: WatchConnectivity (plan both ways, runs watch → phone as file transfers), plan storage, `AppInfo`
 - Project file: `project.yml` (XcodeGen). `.xcodeproj`, `Info.plist`, `.entitlements` are generated and gitignored.
 - Capabilities: HealthKit on the watch (workout session, heart rate, distance); `WKBackgroundModes: workout-processing`.
@@ -26,6 +30,7 @@ the repo root) before changing anything.
 - Branch: develop on `claude/iphone-marathon-training-app-d2xxuc`.
 
 ## Shipped
+- 0.3.0, 11 Dec 2026: coach on the phone, voice, hills, route, ratings, charts.
 - 0.2.0 (8), 11 Dec 2026: first TestFlight upload (iPhone app + embedded watch app, HealthKit entitlement on the watch).
 
 ## Loop
