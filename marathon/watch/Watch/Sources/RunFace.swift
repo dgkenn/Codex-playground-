@@ -134,8 +134,9 @@ struct RunFace: View {
                         }
                     }
                 }
-                .padding(.horizontal, w * 0.06)
-                .padding(.vertical, w * 0.03)
+                .padding(.horizontal, w * 0.07)
+                .padding(.top, w * 0.03)
+                .padding(.bottom, w * 0.07)   // clear of the ring in the rounded corners
             }
         }
     }
