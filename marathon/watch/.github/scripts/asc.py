@@ -4,6 +4,7 @@
   asc.py status   --bundle-id ID   latest builds: version, build number, processing + TestFlight state
   asc.py crashes  --bundle-id ID   TestFlight crash feedback, with each crash log saved as a .crash file
   asc.py feedback --bundle-id ID   TestFlight screenshot feedback: comments + downloaded screenshots
+  asc.py team     --bundle-id ID   print the Team ID (the registered bundle ID's seed ID), for cloud signing
 
 Auth: App Store Connect API key from env ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY (the .p8 text).
 Add --dry-run to print the requests without calling Apple.
@@ -146,15 +147,26 @@ def cmd_feedback(client: Client, bundle: str, out: str) -> str:
     return "\n".join(lines)
 
 
+def cmd_team(client: Client, bundle: str, out: str) -> str:
+    data = client.get("/v1/bundleIds", {"filter[identifier]": bundle, "limit": 5}).get("data", [])
+    for b in data:
+        if b["attributes"].get("identifier") == bundle and b["attributes"].get("seedId"):
+            return b["attributes"]["seedId"]
+    raise SystemExit(f"bundle ID {bundle} is not registered (run `tools/ci.sh asc provision`)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["status", "crashes", "feedback"])
+    parser.add_argument("command", choices=["status", "crashes", "feedback", "team"])
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--out", default="ci-out")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
     client = Client(args.dry_run)
+    if args.command == "team":
+        print(cmd_team(client, args.bundle_id, args.out))
+        return
     summary = {"status": cmd_status, "crashes": cmd_crashes, "feedback": cmd_feedback}[args.command](client, args.bundle_id, args.out)
     write(args.out, "asc-summary.md", summary + "\n")
     print(summary)

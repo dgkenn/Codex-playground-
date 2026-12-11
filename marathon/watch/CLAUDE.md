@@ -21,7 +21,7 @@ the repo root) before changing anything.
 - The project lives in `marathon/watch`; the workflows are at the repo root: `.github/workflows/{ios-ci,testflight,asc}.yml`,
   running with `working-directory: marathon/watch` and only for pushes under `marathon/watch/**`.
 - `tools/ci.sh` works from this folder (`marathon/watch/tools/ci.sh`); run it from anywhere.
-- The repo is **public** (the athlete's choice): the `ci-reports` and `signing` branches are public too. Keep personal
+- The repo is **public** (the athlete's choice): the `ci-reports` branch is public too. Keep personal
   health data out of anything CI publishes (demo data only in screenshots; never commit a real session).
 - Branch: develop on `claude/iphone-marathon-training-app-d2xxuc`.
 
@@ -38,5 +38,8 @@ the repo root) before changing anything.
 ## Credentials (names and locations only, never values)
 | Secret | Lives in | Identifiers | Created | Expires |
 |---|---|---|---|---|
-| App Store Connect API key (Admin) | GitHub secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` | Key ID: `9FCRBTWST5` · Issuer ID: (not yet) | 2026-12-11 (user uploaded the .p8 to the session; secrets not yet set in GitHub) | never (revoke to rotate) |
-| Signing key passphrase | GitHub secret `SIGNING_PASSPHRASE` | encrypts `cert-key.enc` on the `signing` branch | not yet | never |
+| App Store Connect API key (Admin) | GitHub secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (set by the athlete, 2026-12-11) | Key ID: `9FCRBTWST5` · Issuer ID: in the secret only | 2026-12-11 | never (revoke to rotate) |
+
+No `SIGNING_PASSPHRASE` and no `signing` branch: TestFlight builds use Apple's cloud-managed signing with the API
+key (`.github/scripts/testflight.sh`), a deliberate change from the skill's default because this repo is public.
+The Team ID comes from the registered bundle ID (`asc.py team`).

@@ -14,7 +14,7 @@ status=0
 say() { echo "$*"; echo "$*" >> "$SUM"; }
 
 echo "## Provisioning" > "$SUM"
-for var in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY SIGNING_PASSPHRASE; do
+for var in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY; do
   if [ -z "${!var:-}" ]; then say "- MISSING secret for \`$var\` (see references/setup.md, GitHub secrets)"; status=1; fi
 done
 [ $status -eq 0 ] || exit 1
@@ -47,7 +47,11 @@ for id in $ids; do
   done
 done
 
-if git ls-remote --exit-code --heads origin signing >/dev/null 2>&1; then
+if [ -z "${SIGNING_PASSPHRASE:-}" ]; then
+  # This project signs with Apple's cloud-managed certificates (see testflight.sh): no key of ours
+  # to store, and in a public repo none should be.
+  say "- signing: Apple cloud-managed (no SIGNING_PASSPHRASE, no \`signing\` branch)"
+elif git ls-remote --exit-code --heads origin signing >/dev/null 2>&1; then
   say "- signing key: already stored on the \`signing\` branch (kept as is)"
 else
   tmp="$(mktemp -d)"
