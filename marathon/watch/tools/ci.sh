@@ -99,7 +99,7 @@ cmd_report() {
   fetch_reports || return 3
   if ! git show "FETCH_HEAD:$p/latest/summary.md" 2>/dev/null; then
     echo "No report at $p. Available:"
-    git ls-tree -r --name-only FETCH_HEAD | grep '/latest/summary.md$' | sed 's#/latest/summary.md##'
+    git -C "$(git rev-parse --show-toplevel)" ls-tree -r --name-only FETCH_HEAD | grep '/latest/summary.md$' | sed 's#/latest/summary.md##'
     return 3
   fi
   if [ "$lane" = "ci" ]; then

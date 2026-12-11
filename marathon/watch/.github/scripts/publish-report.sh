@@ -106,7 +106,8 @@ for attempt in 1 2 3 4 5; do
   old=""
   if git fetch -q --depth=1 origin ci-reports 2>/dev/null; then
     old="$(git rev-parse FETCH_HEAD)"
-    git archive FETCH_HEAD | tar -x -C "$work"
+    # From the repo root: run from marathon/watch, git archive would keep only that folder of the branch.
+    git -C "$(git rev-parse --show-toplevel)" archive FETCH_HEAD | tar -x -C "$work"
   fi
   rm -rf "$work/$REPORT_PATH/latest"
   mkdir -p "$work/$REPORT_PATH/latest"
