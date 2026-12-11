@@ -85,7 +85,7 @@ cmd_build() {
 cmd_test() {
   local udid; udid="$(pick_sim iOS)"
   if [ -z "$udid" ]; then echo "no iOS simulator available" | tee "$OUT/test-errors.txt"; return 1; fi
-  echo "Testing on simulator $udid…"
+  echo "Testing on simulator ${udid}…"
   rm -rf build/test.xcresult
   xcb test -destination "platform=iOS Simulator,id=$udid" -resultBundlePath build/test.xcresult \
     CODE_SIGNING_ALLOWED=NO > "$OUT/test.log" 2>&1
