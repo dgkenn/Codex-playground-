@@ -7,7 +7,7 @@ Built without a Mac: read the `ios-without-mac` skill (`.claude/skills/ios-witho
 the repo root) before changing anything.
 
 ## Project facts
-- Bundle ID: `com.dgkenn.pacecoach` (watch: `com.dgkenn.pacecoach.watchkitapp`) · Apple team: not yet in project.yml (signing is by the API key in CI)
+- Bundle ID: `com.dgkenn.pacecoach` (watch: `com.dgkenn.pacecoach.watchkitapp`) · Apple team `H254LB93Z6` (not in project.yml; CI signs with codemagic's App Store profiles)
 - Targets: `PaceCoach` (iOS 17+), `PaceCoachWatch` (watchOS 10+, embedded in the iPhone app), `PaceCoachTests`
 - Shared logic: the `CoachCore` Swift package in `Core/` (Linux-testable; a Swift 6.2 toolchain unpacks to /opt in cloud sessions — `tools/ci.sh core-test` finds it)
   - `HrBlocks` — port of `marathon/tools/hr-blocks.js` (the JS is the reference; keep them in step)
@@ -24,6 +24,9 @@ the repo root) before changing anything.
 - The repo is **public** (the athlete's choice): the `ci-reports` and `signing` branches are public too (the latter holds only the encrypted certificate key). Keep personal
   health data out of anything CI publishes (demo data only in screenshots; never commit a real session).
 - Branch: develop on `claude/iphone-marathon-training-app-d2xxuc`.
+
+## Shipped
+- 0.2.0 (8), 11 Dec 2026: first TestFlight upload (iPhone app + embedded watch app, HealthKit entitlement on the watch).
 
 ## Loop
 `tools/ci.sh lint` → `tools/ci.sh core-test` → commit (tags: `[test]` `[shots]` `[shots-watch]` `[skip mac]`) → push →
