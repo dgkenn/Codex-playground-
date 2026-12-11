@@ -44,6 +44,9 @@ final class WorkoutManager: NSObject, ObservableObject {
     @Published var distance: Double = 0
     @Published var paceMps: Double?
     @Published var gradePct: Int?
+    /// What the face shows (CoachCore.RunDisplay), refreshed every second and on pause.
+    @Published var display: RunDisplay?
+    @Published var plannedReps = 0
     @Published var banner: String?
     /// The finished run, waiting for the athlete's rating before it goes to the iPhone.
     @Published var lastSession: CompactSession?
@@ -98,6 +101,8 @@ final class WorkoutManager: NSObject, ObservableObject {
         rep = 0
         reps = p.reps
         phase = coach!.phase
+        plannedReps = p.reps
+        display = nil
         lastSession = nil
         message = nil
         banner = p.warmupMin > 0 ? "Walk \(RunPlan.minutesText(p.warmupMin)) min to warm up" : nil
@@ -184,6 +189,7 @@ final class WorkoutManager: NSObject, ObservableObject {
             banner = "Paused"
             WKInterfaceDevice.current().play(.stop)
         }
+        refreshDisplay()
         DiagnosticsLog.shared.record("run", paused ? "paused" : "resumed")
     }
 
@@ -265,6 +271,14 @@ final class WorkoutManager: NSObject, ObservableObject {
         distance = distanceM
         paceMps = coach.recorder.currentSpeed()
         gradePct = coach.currentGrade.map { Int(($0 * 100).rounded()) }
+        refreshDisplay()
+    }
+
+    func refreshDisplay() {
+        guard let coach else { return }
+        let fresh = lastHrAt.map { Date().timeIntervalSince($0) <= Self.freshS } ?? AppInfo.isDemo
+        display = RunDisplay.make(phase: coach.phase, rep: coach.rep, phaseElapsed: coach.phaseElapsed,
+                                  hr: fresh ? heartRate : nil, plan: coach.plan, paused: paused)
     }
 
     private func play(_ cue: Cue) {

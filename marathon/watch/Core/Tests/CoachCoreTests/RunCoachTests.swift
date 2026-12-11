@@ -130,3 +130,39 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(store.all().count, 1)
     }
 }
+
+final class RunDisplayTests: XCTestCase {
+    let plan = RunPlan(ceilingBpm: 165, floorBpm: 133, runMin: 5, reps: 4, walkMin: 2, warmupMin: 5)
+
+    func testRunBlockCountsDownAndFillsTheRing() {
+        let d = RunDisplay.make(phase: .run, rep: 2, phaseElapsed: 166, hr: 152, plan: plan, paused: false)
+        XCTAssertEqual(d.title, "RUN 2 of 4")
+        XCTAssertEqual(d.clock, "2:14")
+        XCTAssertEqual(d.clockCaption, "left in block")
+        XCTAssertEqual(d.progress, 166.0 / 300, accuracy: 1e-9)
+        XCTAssertEqual(d.pills, [.done, .current, .todo, .todo])
+        XCTAssertEqual(d.zone, .steady)
+    }
+
+    func testWalkRingFollowsHeartRateToTheFloor() {
+        let top = RunDisplay.make(phase: .walk, rep: 2, phaseElapsed: 10, hr: 165, plan: plan, paused: false)
+        let half = RunDisplay.make(phase: .walk, rep: 2, phaseElapsed: 30, hr: 149, plan: plan, paused: false)
+        XCTAssertEqual(top.progress, 0, accuracy: 1e-9)
+        XCTAssertEqual(half.progress, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(half.clockCaption, "walking · to 133")
+        XCTAssertEqual(half.pills, [.done, .done, .todo, .todo])
+    }
+
+    func testWarmupExtraBlocksZonesAndPause() {
+        XCTAssertEqual(RunDisplay.make(phase: .warmup, rep: 0, phaseElapsed: 60, hr: 100, plan: plan, paused: false).clock, "4:00")
+        XCTAssertEqual(RunDisplay.make(phase: .warmup, rep: 0, phaseElapsed: 320, hr: 140, plan: plan, paused: false).clockCaption, "first block at")
+        let extra = RunDisplay.make(phase: .run, rep: 5, phaseElapsed: 0, hr: nil, plan: plan, paused: false)
+        XCTAssertEqual(extra.title, "EXTRA 1")
+        XCTAssertEqual(extra.pills.count, 5)
+        XCTAssertEqual(extra.zone, .unknown)
+        XCTAssertEqual(RunDisplay.zone(hr: 161, floor: 133, ceiling: 165), .near)
+        XCTAssertEqual(RunDisplay.zone(hr: 165, floor: 133, ceiling: 165), .over)
+        XCTAssertEqual(RunDisplay.zone(hr: 130, floor: 133, ceiling: 165), .recovered)
+        XCTAssertEqual(RunDisplay.make(phase: .run, rep: 1, phaseElapsed: 10, hr: 140, plan: plan, paused: true).title, "PAUSED")
+    }
+}
