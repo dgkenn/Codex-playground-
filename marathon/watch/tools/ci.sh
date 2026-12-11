@@ -200,8 +200,17 @@ trigger() { # workflow-file marker [key=value …]
   ensure_pushed || { echo "Push your commits first so the lane builds them."; return 1; }
   local args=(-X POST "repos/$R/actions/workflows/$wf/dispatches" -f "ref=$(branch)") kv
   for kv in "$@"; do args+=(-f "inputs[${kv%%=*}]=${kv#*=}"); done
+  local since; since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   if gh api "${args[@]}" >/dev/null 2>&1; then
     echo "Dispatched $wf on $(branch) @ $(git rev-parse --short HEAD). Next: tools/ci.sh wait"
+    # The run shows up a few seconds after the dispatch; until it does, `wait` would see only the
+    # finished runs for this commit and report green early.
+    for _ in $(seq 1 20); do
+      gh api "repos/$R/actions/workflows/$wf/runs?event=workflow_dispatch&per_page=1" \
+        --jq ".workflow_runs[0].created_at // \"\"" 2>/dev/null | awk -v s="$since" '$0 >= s {f=1} END {exit !f}' && return 0
+      sleep 3
+    done
+    echo "note: the dispatched run has not appeared yet; tools/ci.sh status in a minute"
     return 0
   fi
   echo "workflow_dispatch isn't permitted from this session; pushing an empty marker commit instead."
