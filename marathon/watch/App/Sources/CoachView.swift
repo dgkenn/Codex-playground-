@@ -27,7 +27,7 @@ struct CoachView: View {
                                                     : "Steady track: two good runs in a row")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    if sync.plan != book.plan {
+                    if sync.plan != book.plan && !AppInfo.isDemo {
                         Text("The watch has a different plan for today (\(sync.plan.summary)).")
                             .font(.footnote).foregroundStyle(.orange)
                     }
@@ -38,7 +38,7 @@ struct CoachView: View {
             if let r = coach.latest {
                 Section("Last run") {
                     Label(verdictText(r), systemImage: verdictIcon(r))
-                        .foregroundStyle(r.verdict == .advance ? .green : r.verdict == .repeat ? .primary : .orange)
+                        .foregroundStyle(r.to > r.from ? .green : r.to < r.from ? .orange : .primary)
                     Text(r.reason).font(.subheadline)
                     Text(r.stepWhy.sentence)
                         .font(.footnote).foregroundStyle(.secondary)
@@ -91,7 +91,7 @@ struct CoachView: View {
     }
 
     private func verdictIcon(_ r: CoachRecord) -> String {
-        r.verdict == .advance ? "arrow.up.circle.fill" : r.verdict == .repeat ? "arrow.clockwise.circle" : "arrow.down.circle"
+        r.to > r.from ? "arrow.up.circle.fill" : r.to < r.from ? "arrow.down.circle" : "equal.circle"
     }
 }
 
