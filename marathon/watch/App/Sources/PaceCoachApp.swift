@@ -1,13 +1,13 @@
-// The iPhone side: the plan the watch runs, the runs the watch sends back (each one copyable as the
-// same JSON the web app exports, for the audit), and the Diagnostics console.
+// The iPhone side: the coach (ladder, verdicts, the plan the watch runs), the runs the watch sends
+// back (each copyable as the web app's JSON, for the audit), trends, and the Diagnostics console.
 
 import SwiftUI
-import UIKit
 import CoachCore
 
 @main
 struct PaceCoachApp: App {
     @StateObject private var sync = Connectivity.shared
+    @StateObject private var coach = CoachStore.shared
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -20,7 +20,10 @@ struct PaceCoachApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView().environmentObject(sync)
+            ContentView()
+                .environmentObject(sync)
+                .environmentObject(coach)
+                .onChange(of: sync.sessionsChanged) { coach.reload() }
         }
     }
 }
@@ -28,10 +31,12 @@ struct PaceCoachApp: App {
 struct ContentView: View {
     var body: some View {
         TabView {
+            NavigationStack { CoachView() }
+                .tabItem { Label("Coach", systemImage: "figure.run") }
             NavigationStack { RunsView() }
-                .tabItem { Label("Runs", systemImage: "figure.run") }
-            NavigationStack { PlanView() }
-                .tabItem { Label("Plan", systemImage: "list.number") }
+                .tabItem { Label("Runs", systemImage: "list.bullet") }
+            NavigationStack { TrendsView() }
+                .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
             NavigationStack { DiagnosticsView() }
                 .tabItem { Label("Diagnostics", systemImage: "stethoscope") }
         }
@@ -41,141 +46,57 @@ struct ContentView: View {
 // MARK: - runs
 
 struct RunsView: View {
-    @EnvironmentObject var sync: Connectivity
-    @State private var runs: [CompactSession] = []
+    @EnvironmentObject var coach: CoachStore
 
     var body: some View {
         List {
-            if runs.isEmpty {
+            if coach.runs.isEmpty {
                 Section {
-                    Text("No runs yet. Start one on the watch; it arrives here when it ends (keep the phone nearby).")
+                    Text("No runs yet. Start one on the watch; it arrives here when you finish rating it (keep the phone nearby).")
                         .foregroundStyle(.secondary)
                 }
             }
-            ForEach(runs, id: \.startedAt) { s in
-                NavigationLink { RunDetailView(session: s) } label: { RunRow(session: s) }
+            ForEach(coach.runs, id: \.startedAt) { s in
+                NavigationLink { RunDetailView(session: s) } label: { RunRow(session: s, record: coach.record(for: s)) }
             }
             .onDelete { idx in
-                for i in idx { Sessions.store.delete(runs[i]) }
-                reload()
+                for i in idx { coach.delete(coach.runs[i]) }
             }
         }
         .navigationTitle("Runs")
-        .onAppear(perform: reload)
-        .onChange(of: sync.sessionsChanged) { reload() }
-        .refreshable { reload() }
-    }
-
-    private func reload() {
-        runs = AppInfo.isDemo ? DemoData.sessions : Sessions.store.all()
+        .refreshable { coach.reload() }
     }
 }
 
 struct RunRow: View {
     let session: CompactSession
+    let record: CoachRecord?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(DateText.day(session.startedAt)).font(.headline)
+            HStack {
+                Text(DateText.day(session.startedAt)).font(.headline)
+                Spacer()
+                if let r = record {
+                    Image(systemName: r.to > r.from ? "arrow.up.circle.fill" : r.to < r.from ? "arrow.down.circle" : "equal.circle")
+                        .foregroundStyle(r.to > r.from ? .green : r.to < r.from ? .orange : .secondary)
+                }
+            }
             Text(session.title).font(.subheadline)
             if let hb = session.stats.hrBlocks {
                 Text("\(hb.blocksFull)/\(hb.runBlocks) blocks full · \(hb.runningS / 60) min running · "
-                     + "\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi")
+                     + "\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi"
+                     + (hb.peakRunHr.map { " · peak \($0)" } ?? ""))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 }
 
-struct RunDetailView: View {
-    let session: CompactSession
-    @State private var copied = false
-
-    var body: some View {
-        List {
-            Section {
-                Button(copied ? "Copied — paste it into Claude" : "Copy run for Claude") {
-                    UIPasteboard.general.string = session.json()
-                    copied = true
-                    DiagnosticsLog.shared.record("runs", "copied \(session.startedAt)")
-                }
-                ShareLink("Share run", item: session.json())
-            }
-            Section("Run") {
-                row("Started", DateText.full(session.startedAt))
-                row("Duration", AppInfo.fmtClock(Double(session.stats.durationS)))
-                row("Distance", "\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi")
-                row("Average pace", session.stats.avgPaceSecKm.map { AppInfo.fmtClock($0 * 1.609344) + " /mi" } ?? "—")
-                row("Average heart rate", session.stats.avgHr.map { "\($0)" } ?? "—")
-                row("Heart-rate coverage", "\(session.stats.hrCoveragePct)%")
-            }
-            if let hb = session.stats.hrBlocks {
-                Section("Blocks") {
-                    row("Full blocks", "\(hb.blocksFull) of \(hb.runBlocks) (planned \(hb.blocksPlanned ?? 0))")
-                    row("Cut by the ceiling", "\(hb.blocksCut)")
-                    row("Running", "\(hb.runningS / 60) of \((hb.runningTargetS ?? 0) / 60) min")
-                    row("Peak in blocks", hb.peakRunHr.map { "\($0) (ceiling \(hb.ceilingBpm))" } ?? "—")
-                    row("Ended by", hb.endedBy ?? "—")
-                    if let w = hb.warmupSkippedAtS { row("Warm-up skipped at", AppInfo.fmtClock(Double(w))) }
-                }
-            }
-            Section("What the coach did") {
-                ForEach(Array(session.log.enumerated()), id: \.offset) { _, l in
-                    HStack(alignment: .top) {
-                        Text(AppInfo.fmtClock(Double(l.t))).monospacedDigit().foregroundStyle(.secondary)
-                        Text(l.msg)
-                    }
-                    .font(.caption)
-                }
-            }
-        }
-        .navigationTitle(DateText.day(session.startedAt))
-    }
-
-    private func row(_ k: String, _ v: String) -> some View {
-        LabeledContent(k, value: v)
-    }
-}
-
-// MARK: - plan
-
-struct PlanView: View {
-    @EnvironmentObject var sync: Connectivity
-    @State private var plan = RunPlan.standard
-    @State private var loaded = false
-
-    var body: some View {
-        Form {
-            Section {
-                Text(plan.summary).font(.headline)
-                Text("Set this to the step the web app shows. The watch uses it from its next run.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("Blocks") {
-                Stepper("\(plan.reps) blocks", value: $plan.reps, in: 1...20)
-                Stepper("Run up to \(RunPlan.minutesText(plan.runMin)) min", value: $plan.runMin, in: 0.5...40, step: 0.5)
-                Stepper("Walk up to \(RunPlan.minutesText(plan.walkMin)) min", value: $plan.walkMin, in: 0.5...10, step: 0.5)
-                Stepper("Warm-up \(RunPlan.minutesText(plan.warmupMin)) min", value: $plan.warmupMin, in: 0...15)
-            }
-            Section("Heart rate") {
-                Stepper("Ceiling \(Int(plan.ceilingBpm)) bpm", value: $plan.ceilingBpm, in: 110...200)
-                Stepper("Floor \(Int(plan.floorBpm)) bpm", value: $plan.floorBpm, in: 80...190)
-            }
-            Section {
-                Button("Send to watch") { sync.setPlan(plan) }
-                    .disabled(plan == sync.plan)
-                LabeledContent("Watch link", value: sync.status)
-            }
-        }
-        .navigationTitle("Plan")
-        .onAppear { if !loaded { plan = sync.plan; loaded = true } }
-    }
-}
-
 // MARK: - helpers
 
 enum DateText {
-    private static func date(_ iso: String) -> Date? {
+    static func date(_ iso: String) -> Date? {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso)
@@ -192,20 +113,35 @@ enum DateText {
     }
 }
 
-/// Screenshots (`--demo`): two plausible runs made by the real coach, no files touched.
+/// Screenshots (`--demo`): runs made by the real coach on a loop near the river, judged by the real
+/// coach book. No files touched.
 enum DemoData {
-    static let sessions: [CompactSession] = [make(days: 0, reps: 5, runMin: 4), make(days: 2, reps: 5, runMin: 4)]
+    static let sessions: [CompactSession] = (0..<4).map { make(daysAgo: Double(9 - $0 * 3), rung: 3 + min($0, 1)) }.reversed()
 
-    private static func make(days: Double, reps: Int, runMin: Double) -> CompactSession {
-        let plan = RunPlan(ceilingBpm: 165, floorBpm: 133, runMin: runMin, reps: reps, walkMin: 2, warmupMin: 5)
-        let coach = RunCoach(plan: plan, startedAt: Date().addingTimeInterval(-days * 86_400 - 3_600))
+    static let book: CoachBook = {
+        let b = CoachBook()
+        b.setRung(3, now: Date().addingTimeInterval(-12 * 86_400))
+        for s in sessions.reversed() {
+            if let d = DateText.date(s.startedAt) { b.apply(s, now: d.addingTimeInterval(3_000)) }
+        }
+        return b
+    }()
+
+    private static func make(daysAgo: Double, rung: Int) -> CompactSession {
+        let r = Ladder.rungs[rung]
+        let plan = RunPlan(ceilingBpm: 165, floorBpm: 133, runMin: r.runMin, reps: r.reps, walkMin: r.walkMin, warmupMin: 5)
+        let coach = RunCoach(plan: plan, startedAt: Date().addingTimeInterval(-daysAgo * 86_400 - 3_600))
         var hr = 105.0, dist = 0.0
         for s in 0...2400 {
             let run = coach.phase == .run
-            hr = run ? min(158, 128 + coach.phaseElapsed / 8) : max(118, hr - 0.5)
-            dist += run ? 2.2 : 1.5
-            _ = coach.tick(t: Double(s), hr: hr, distanceM: dist)
+            hr = run ? min(156 - daysAgo / 2, 128 + coach.phaseElapsed / 9) : max(118, hr - 0.5)
+            dist += run ? 2.2 + (9 - daysAgo) * 0.02 : 1.5
+            let a = dist / 4000 * 2 * Double.pi
+            coach.location(t: Double(s), lat: 42.3290 + 0.004 * sin(a), lon: -71.0500 + 0.006 * cos(a))
+            _ = coach.tick(t: Double(s), hr: hr, distanceM: dist, altitudeM: 4 + 3 * sin(dist / 180))
         }
-        return coach.finish(t: 2400)
+        var session = coach.finish(t: 2400)
+        session.effort = Effort(rpe: 6, talk: nil)
+        return session
     }
 }

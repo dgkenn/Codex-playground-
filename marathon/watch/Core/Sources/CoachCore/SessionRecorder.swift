@@ -17,6 +17,13 @@ public final class SessionRecorder {
     private(set) public var t: [Int] = []
     private(set) public var hr: [Double?] = []
     private(set) public var distanceM: [Double?] = []
+    private(set) public var grade: [Double?] = []
+    private(set) public var altitudeM: [Double?] = []
+    /// [t, lat, lon], one point per `routeStepS`.
+    private(set) public var routePts: [(t: Int, lat: Double, lon: Double)] = []
+    public static let routeStepS = 15
+    public var ascentM: Double = 0
+    public var descentM: Double = 0
     private(set) public var labels: [SessionLabel] = []
     private(set) public var logLines: [SessionLog] = []
 
@@ -26,12 +33,37 @@ public final class SessionRecorder {
         self.device = device
     }
 
-    public func sample(t seconds: Double, hr bpm: Double?, distanceM d: Double?) {
+    public func sample(t seconds: Double, hr bpm: Double?, distanceM d: Double?, grade g: Double? = nil,
+                       altitudeM alt: Double? = nil) {
         let s = Int(seconds.rounded())
         if let last = t.last, s <= last { return }        // one sample per second, in order
         t.append(s)
         hr.append(bpm)
         distanceM.append(d)
+        grade.append(g)
+        altitudeM.append(alt)
+    }
+
+    /// A GPS fix. Kept one per `routeStepS` (the route draws a map; distance comes from the watch).
+    public func location(t seconds: Double, lat: Double, lon: Double) {
+        let s = Int(seconds.rounded())
+        if let last = routePts.last, s - last.t < Self.routeStepS { return }
+        routePts.append((s, lat, lon))
+    }
+
+    /// Mile splits from the distance trace: when each mile was passed and how long it took.
+    func splits() -> [SessionSplit] {
+        var out: [SessionSplit] = []
+        var next = 1609.344, lastT = t.first ?? 0
+        for (i, d) in distanceM.enumerated() {
+            guard let d, d >= next else { continue }
+            let took = t[i] - lastT
+            out.append(SessionSplit(n: out.count + 1, atS: t[i] - (t.first ?? 0), tookS: took,
+                                    paceSecKm: Double(took) / 1.609344))
+            lastT = t[i]
+            next += 1609.344
+        }
+        return out
     }
 
     public func label(_ seconds: Double, _ text: String) {
@@ -72,13 +104,17 @@ public final class SessionRecorder {
             minHr: known.min().map { Int($0) },
             hrCoveragePct: t.isEmpty ? 0 : Int((100 * Double(known.count) / Double(t.count)).rounded()),
             runningS: summary.map { Int($0.runningS.rounded()) },
+            ascentM: Int(ascentM.rounded()),
+            descentM: Int(descentM.rounded()),
+            gradeKnownPct: t.isEmpty ? 0 : Int((100 * Double(grade.compactMap { $0 }.count) / Double(t.count)).rounded()),
+            splits: splits(),
             source: "watch",
             hrBlocks: summary.map { SessionHrBlocks($0, plan: plan) })
     }
 
     public func compact(summary: HrBlockSummary?) -> CompactSession {
         let st = stats(summary: summary)
-        var gt: [Int] = [], ghr: [Int?] = [], gspd: [Int?] = []
+        var gt: [Int] = [], ghr: [Int?] = [], gspd: [Int?] = [], ggrd: [Int?] = [], galt: [Int?] = []
         let byT = Dictionary(t.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         let t0 = t.first ?? 0, tEnd = t.last ?? 0
         var k = t0
@@ -90,6 +126,8 @@ public final class SessionRecorder {
                 gt.append(t[i] - t0)
                 ghr.append(hr[i].map { Int($0.rounded()) })
                 gspd.append(speed(at: i).map { Int(($0 * 10).rounded()) })
+                ggrd.append(grade[i].map { Int(($0 * 10_000).rounded()) })
+                galt.append(altitudeM[i].map { Int(($0 * 10).rounded()) })
             }
             k += Self.stepS
         }
@@ -109,12 +147,14 @@ public final class SessionRecorder {
             t: gt,
             hr: ghr,
             spd: gspd,
-            grd: Array(repeating: nil, count: gt.count),
+            grd: ggrd,
             acc: Array(repeating: nil, count: gt.count),
             labels: labels.map { SessionLabel(t: $0.t - t0, label: $0.label) },
-            route: [],
+            route: routePts.map { [($0.lat * 1e5).rounded() / 1e5, ($0.lon * 1e5).rounded() / 1e5] },
             log: logLines,
-            plan: plan)
+            plan: plan,
+            alt: galt.contains { $0 != nil } ? galt : nil,
+            effort: nil)
     }
 }
 
@@ -135,6 +175,26 @@ public struct SessionLabel: Codable, Equatable, Sendable {
         var c = encoder.unkeyedContainer()
         try c.encode(t)
         try c.encode(label)
+    }
+}
+
+public struct SessionSplit: Codable, Equatable, Sendable {
+    public let n: Int
+    public let atS: Int
+    public let tookS: Int
+    public let paceSecKm: Double
+}
+
+/// What the athlete said after the run, on the watch.
+public struct Effort: Codable, Equatable, Sendable {
+    /// Session RPE, 1-10.
+    public var rpe: Int?
+    /// The talk test: could you still talk when the ceiling called a walk?
+    public var talk: TalkAnswer?
+
+    public init(rpe: Int? = nil, talk: TalkAnswer? = nil) {
+        self.rpe = rpe
+        self.talk = talk
     }
 }
 
@@ -159,6 +219,16 @@ public struct SessionHrBlocks: Codable, Equatable, Sendable {
     public let endedBy: String?
     public let governedBy: String
     public let warmupSkippedAtS: Int?
+
+    public init(runBlocks: Int, blocksPlanned: Int?, blocksFull: Int, blocksCut: Int, runningTargetS: Int?,
+                runBlockTargetS: Int, runningS: Int, longestRunBlockS: Int, walkS: Int, peakRunHr: Int?,
+                ceilingBpm: Int, floorBpm: Int, endedBy: String?, governedBy: String, warmupSkippedAtS: Int?) {
+        self.runBlocks = runBlocks; self.blocksPlanned = blocksPlanned; self.blocksFull = blocksFull
+        self.blocksCut = blocksCut; self.runningTargetS = runningTargetS; self.runBlockTargetS = runBlockTargetS
+        self.runningS = runningS; self.longestRunBlockS = longestRunBlockS; self.walkS = walkS
+        self.peakRunHr = peakRunHr; self.ceilingBpm = ceilingBpm; self.floorBpm = floorBpm
+        self.endedBy = endedBy; self.governedBy = governedBy; self.warmupSkippedAtS = warmupSkippedAtS
+    }
 
     init(_ s: HrBlockSummary, plan: RunPlan) {
         runBlocks = s.runBlocks
@@ -189,6 +259,10 @@ public struct SessionStats: Codable, Equatable, Sendable {
     public let minHr: Int?
     public let hrCoveragePct: Int
     public let runningS: Int?
+    public let ascentM: Int?
+    public let descentM: Int?
+    public let gradeKnownPct: Int?
+    public let splits: [SessionSplit]?
     public let source: String
     public let hrBlocks: SessionHrBlocks?
 }
@@ -214,10 +288,14 @@ public struct CompactSession: Codable, Equatable, Sendable {
     public let route: [[Double]]
     public let log: [SessionLog]
     public let plan: RunPlan
+    /// Barometric altitude, decimetres relative to the start (watch only; the web app has none).
+    public let alt: [Int?]?
+    /// The athlete's own rating, added after the run.
+    public var effort: Effort?
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version", startedAt = "started_at", title, mode, surface, notes, stats
-        case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan
+        case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan, alt, effort
     }
 
     /// The text to paste: one line, keys in a stable order.

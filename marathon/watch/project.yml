@@ -18,7 +18,7 @@ packages:
 settings:
   base:
     DEVELOPMENT_TEAM: ""
-    MARKETING_VERSION: "0.2.0"
+    MARKETING_VERSION: "0.3.0"
     CURRENT_PROJECT_VERSION: "1"   # CI overwrites this with the TestFlight run number
     # Swift 5 language mode: the HealthKit and WatchConnectivity delegates here predate strict
     # concurrency, and a no-Mac loop pays ten minutes per compile error.
@@ -89,6 +89,8 @@ targets:
         WKBackgroundModes: [workout-processing]
         NSHealthShareUsageDescription: "Pace Coach reads your heart rate and distance during runs to decide when to run and when to walk."
         NSHealthUpdateUsageDescription: "Pace Coach saves each run as a workout in Health."
+        NSLocationWhenInUseUsageDescription: "Pace Coach records your route during runs, to map them on the iPhone."
+        NSMotionUsageDescription: "Pace Coach reads the barometer to find hills during runs."
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Watch/Watch.entitlements

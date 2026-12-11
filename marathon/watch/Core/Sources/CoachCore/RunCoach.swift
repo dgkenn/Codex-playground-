@@ -17,6 +17,9 @@ public enum Cue: Equatable, Sendable {
     /// No heart rate for `lostAfterS`: the blocks fall back to the clock.
     case hrLost
     case hrBack
+    /// A climb or a descent starts while running (once each; see HillCues).
+    case uphill
+    case downhill
 }
 
 public final class RunCoach {
@@ -28,6 +31,8 @@ public final class RunCoach {
     /// Warn this far below the ceiling.
     public var easeOffMarginBpm: Double = 5
 
+    public let grade = AltitudeGrade()
+    private let hills = HillCues()
     private var easedThisBlock = false
     private var hrLostSaid = false
     private var lastHrT: Double?
@@ -63,7 +68,18 @@ public final class RunCoach {
     }
 
     /// One second. `hr` only when the reading is fresh (the watch decides; a stale value is nil).
-    public func tick(t: Double, hr: Double?, distanceM: Double?) -> [Cue] {
+    /// The current grade (fraction), from the barometer; nil until enough path is covered.
+    public var currentGrade: Double? { grade.grade }
+
+    /// A GPS fix, for the route.
+    public func location(t: Double, lat: Double, lon: Double) {
+        recorder.location(t: t, lat: lat, lon: lon)
+    }
+
+    /// Pauses are the watch's: the coach only notes them (time while paused is not fed to it).
+    public func note(_ t: Double, _ msg: String) { recorder.log(t, msg) }
+
+    public func tick(t: Double, hr: Double?, distanceM: Double?, altitudeM: Double? = nil) -> [Cue] {
         lastT = t
         var cues: [Cue] = []
         let reading = (hr ?? 0) > 0 ? hr : nil
@@ -110,7 +126,15 @@ public final class RunCoach {
             cues.append(.easeOff(hr: Int(reading!)))
         }
 
-        recorder.sample(t: t, hr: reading, distanceM: distanceM)
+        if let a = altitudeM, let d = distanceM { grade.add(distanceM: d, altitudeM: a) }
+        let g = altitudeM == nil ? nil : grade.grade
+        if let hill = hills.update(g, running: blocks.phase == .run) {
+            recorder.log(t, "“\(hill.spoken)” (\(Int(((g ?? 0) * 100).rounded()))%)")
+            cues.append(hill)
+        }
+        recorder.ascentM = grade.ascentM
+        recorder.descentM = grade.descentM
+        recorder.sample(t: t, hr: reading, distanceM: distanceM, grade: g, altitudeM: altitudeM)
         return cues
     }
 

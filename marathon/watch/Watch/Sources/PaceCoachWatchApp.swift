@@ -1,5 +1,5 @@
 // The watch screens. Readable at a glance mid-stride: one big number, one colour per phase, and the
-// taps on the wrist doing the talking (see WorkoutManager.play).
+// taps on the wrist (and, if on, the voice) doing the talking (see WorkoutManager.play).
 
 import SwiftUI
 import CoachCore
@@ -33,7 +33,7 @@ struct ContentView: View {
             if workout.running {
                 RunView()
             } else if let s = workout.lastSession {
-                SummaryView(session: s)
+                RatingView(session: s)
             } else {
                 StartView()
             }
@@ -41,6 +41,7 @@ struct ContentView: View {
         .onAppear {
             workout.requestAuthorization()
             if AppInfo.isDemo && !workout.running { workout.startDemoRun() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { workout.flushOutbox() }
         }
     }
 }
@@ -50,15 +51,22 @@ struct ContentView: View {
 struct StartView: View {
     @EnvironmentObject var workout: WorkoutManager
     @EnvironmentObject var sync: Connectivity
+    @State private var voiceOn = Voice.shared.enabled
+
+    private var stepText: String {
+        if let i = Ladder.index(of: sync.plan) { return "Step \(i + 1) of \(Ladder.rungs.count)" }
+        return "Custom plan"
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 8) {
+                    Text(stepText).font(.caption2).foregroundStyle(.secondary)
                     Text(sync.plan.summary)
                         .font(.headline)
                         .multilineTextAlignment(.center)
-                    Text("warm-up \(RunPlan.minutesText(sync.plan.warmupMin)) min · walks \(RunPlan.minutesText(sync.plan.walkMin)) min")
+                    Text("warm-up \(RunPlan.minutesText(sync.plan.warmupMin)) min · walks to \(Int(sync.plan.floorBpm))")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Button {
@@ -67,6 +75,8 @@ struct StartView: View {
                         Text("Start").font(.title3.bold()).frame(maxWidth: .infinity)
                     }
                     .tint(.green)
+                    Toggle("Spoken cues", isOn: $voiceOn)
+                        .onChange(of: voiceOn) { Voice.shared.enabled = voiceOn }
                     NavigationLink("Plan") { PlanEditView() }
                     NavigationLink("Runs & diagnostics") { WatchDiagnosticsView() }
                     if let m = workout.message {
@@ -85,6 +95,8 @@ struct PlanEditView: View {
 
     var body: some View {
         Form {
+            Text("The iPhone sets this from your ladder; change it here only for today.")
+                .font(.caption2).foregroundStyle(.secondary)
             Stepper("\(plan.reps) blocks", value: $plan.reps, in: 1...20)
             Stepper("run \(RunPlan.minutesText(plan.runMin)) min", value: $plan.runMin, in: 0.5...40, step: 0.5)
             Stepper("ceiling \(Int(plan.ceilingBpm))", value: $plan.ceilingBpm, in: 110...200, step: 1)
@@ -113,6 +125,7 @@ struct RunView: View {
     }
 
     private var phaseName: String {
+        if workout.paused { return "PAUSED" }
         switch workout.phase {
         case .warmup: return "WARM-UP"
         case .run: return workout.rep > workout.reps ? "RUN +\(workout.rep - workout.reps)" : "RUN \(workout.rep)/\(workout.reps)"
@@ -123,6 +136,7 @@ struct RunView: View {
     }
 
     private var phaseColor: Color {
+        if workout.paused { return .yellow }
         switch workout.phase {
         case .run: return .green
         case .walk, .cooldown: return .blue
@@ -149,10 +163,12 @@ struct RunView: View {
             HStack {
                 Text("\(AppInfo.fmtMiles(workout.distance)) mi")
                 Spacer()
+                if let g = workout.gradePct, abs(g) >= 2 { Text("\(g > 0 ? "▲" : "▼")\(abs(g))%") }
+                Spacer()
                 Text("\(AppInfo.fmtPace(workout.paceMps))/mi")
             }
             .font(.footnote.monospacedDigit())
-            if workout.phase == .warmup {
+            if workout.phase == .warmup && !workout.paused {
                 Button("Skip warm-up") { workout.skipWarmup() }
                     .tint(.green)
             } else if let b = workout.banner {
@@ -170,11 +186,13 @@ struct RunView: View {
     }
 
     private var controls: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             Text(AppInfo.fmtClock(workout.elapsed)).font(.title2.monospacedDigit())
-            if workout.phase == .warmup {
+            if workout.phase == .warmup && !workout.paused {
                 Button("Skip warm-up") { workout.skipWarmup() }.tint(.green)
             }
+            Button(workout.paused ? "Resume" : "Pause") { workout.togglePause() }
+                .tint(.yellow)
             Button("End run", role: .destructive) { confirmEnd = true }
                 .tint(.red)
         }
@@ -214,13 +232,19 @@ struct HeartBar: View {
 
 // MARK: - after
 
-struct SummaryView: View {
+/// The summary, then two quick questions: how hard (1-10), and -- when heart rate ended blocks --
+/// could you still talk then. The answers move the ceiling and the pace of the ladder on the iPhone.
+struct RatingView: View {
     @EnvironmentObject var workout: WorkoutManager
     let session: CompactSession
+    @State private var rpe = 5
+    @State private var talk: TalkAnswer?
+
+    private var askTalk: Bool { Progression.talkTestApplies(session.stats.hrBlocks) }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Run saved").font(.headline)
                 if let hb = session.stats.hrBlocks {
                     row("Blocks", "\(hb.blocksFull) full of \(hb.runBlocks)")
@@ -228,12 +252,44 @@ struct SummaryView: View {
                     row("Peak in blocks", hb.peakRunHr.map { "\($0)" } ?? "—")
                 }
                 row("Distance", "\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi")
-                row("Avg HR", session.stats.avgHr.map { "\($0)" } ?? "—")
-                row("HR coverage", "\(session.stats.hrCoveragePct)%")
-                Text("Sent to the iPhone app: open it to copy the run.")
-                    .font(.caption2).foregroundStyle(.secondary)
-                Button("Done") { workout.lastSession = nil }
+                row("Climb", "\(session.stats.ascentM ?? 0) m")
+                Divider()
+                Text("How hard was it?").font(.footnote)
+                Stepper(value: $rpe, in: 1...10) {
+                    Text("\(rpe) · \(Self.rpeWord(rpe))").font(.headline.monospacedDigit())
+                }
+                if askTalk {
+                    Text("At the walk calls, could you still talk?").font(.footnote)
+                    HStack {
+                        ForEach(TalkAnswer.allCases, id: \.self) { a in
+                            Button(Self.talkWord(a)) { talk = a }
+                                .tint(talk == a ? .green : .gray)
+                        }
+                    }
+                }
+                Button("Save") { workout.finishRating(Effort(rpe: rpe, talk: talk)) }
+                    .tint(.green)
+                Button("Skip") { workout.finishRating(nil) }
+                    .font(.footnote)
             }
+        }
+    }
+
+    static func rpeWord(_ r: Int) -> String {
+        switch r {
+        case ...2: return "very easy"
+        case 3...4: return "easy"
+        case 5...6: return "moderate"
+        case 7...8: return "hard"
+        default: return "very hard"
+        }
+    }
+
+    static func talkWord(_ a: TalkAnswer) -> String {
+        switch a {
+        case .easy: return "Easily"
+        case .just: return "Just"
+        case .hard: return "No"
         }
     }
 

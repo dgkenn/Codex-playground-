@@ -26,3 +26,11 @@ enum AppInfo {
 
     static func fmtMiles(_ m: Double) -> String { String(format: "%.2f", m / 1609.344) }
 }
+
+extension String {
+    /// "repeat this rung" -> "Repeat this rung."
+    var sentence: String {
+        guard let f = first else { return self }
+        return String(f).uppercased() + String(dropFirst()) + (hasSuffix(".") ? "" : ".")
+    }
+}
