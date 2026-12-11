@@ -68,6 +68,21 @@ struct TrendsView: View {
                 Text("Red ticks: the ceiling that day. Room under it on a longer step is fitness.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("Decisions") {
+                let recs = coach.book.state.records.filter { $0.stepWhy != "imported" }.reversed()
+                if recs.isEmpty { Text("Each watch run's verdict appears here.").foregroundStyle(.secondary) }
+                ForEach(Array(recs), id: \.startedAt) { r in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(DateText.day(r.startedAt)).font(.subheadline.bold())
+                            Spacer()
+                            Text(r.to > r.from ? "up to \(Ladder.rungs[r.to].label)" : r.to < r.from ? "back to \(Ladder.rungs[r.to].label)" : r.verdict.rawValue)
+                                .font(.caption.bold()).foregroundStyle(r.to > r.from ? .green : r.to < r.from ? .orange : .secondary)
+                        }
+                        Text(r.stepWhy.sentence).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
             Section("Pace in the run blocks (min/mi)") {
                 Chart(rows.filter { $0.runPaceMin != nil }) { r in
                     LineMark(x: .value("day", r.date, unit: .day), y: .value("min/mi", r.runPaceMin!))
@@ -77,6 +92,6 @@ struct TrendsView: View {
                 .frame(height: 180)
             }
         }
-        .navigationTitle("Trends")
+        .navigationTitle("Progress")
     }
 }

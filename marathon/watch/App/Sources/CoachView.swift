@@ -7,7 +7,6 @@ import CoachCore
 struct CoachView: View {
     @EnvironmentObject var coach: CoachStore
     @EnvironmentObject var sync: Connectivity
-    @State private var showSettings = false
     @State private var pickStep = false
 
     private var book: CoachBook { coach.book }
@@ -65,12 +64,11 @@ struct CoachView: View {
             }
 
             Section {
-                Button("Ceiling, floor and warm-up…") { showSettings = true }
+                NavigationLink("Ceiling, floor and warm-up") { ProfileView() }
                 LabeledContent("Watch link", value: sync.status)
             }
         }
-        .navigationTitle("Coach")
-        .sheet(isPresented: $showSettings) { SettingsSheet().environmentObject(coach) }
+        .navigationTitle("Ladder")
         .confirmationDialog("Which step?", isPresented: $pickStep, titleVisibility: .visible) {
             ForEach(Array(Ladder.rungs.enumerated()), id: \.offset) { i, r in
                 Button("Step \(i + 1): \(r.label)") { coach.setRung(i) }
@@ -92,48 +90,5 @@ struct CoachView: View {
 
     private func verdictIcon(_ r: CoachRecord) -> String {
         r.to > r.from ? "arrow.up.circle.fill" : r.to < r.from ? "arrow.down.circle" : "equal.circle"
-    }
-}
-
-struct SettingsSheet: View {
-    @EnvironmentObject var coach: CoachStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var ceiling = 165.0
-    @State private var floor = 133.0
-    @State private var warmup = 5.0
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Stepper("Ceiling \(Int(ceiling)) bpm", value: $ceiling, in: 120...195)
-                    Text("Run blocks end here. Your talk-test answers after each run move it: \"no\" takes 5 off, \"easily\" adds 3, never more than 5 above what you set.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Section {
-                    Stepper("Floor \(Int(floor)) bpm", value: $floor, in: 90...170)
-                    Text("Walks end when heart rate is back here (or has levelled just above it).")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Section {
-                    Stepper("Warm-up \(RunPlan.minutesText(warmup)) min", value: $warmup, in: 0...15)
-                }
-            }
-            .navigationTitle("Limits")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        coach.setProfile(ceiling: ceiling, floor: floor, warmupMin: warmup)
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            }
-            .onAppear {
-                ceiling = coach.book.state.profile.ceilingBaseBpm
-                floor = coach.book.state.profile.floorBpm
-                warmup = coach.book.state.profile.warmupMin
-            }
-        }
     }
 }

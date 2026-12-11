@@ -18,7 +18,7 @@ packages:
 settings:
   base:
     DEVELOPMENT_TEAM: ""
-    MARKETING_VERSION: "0.3.0"
+    MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"   # CI overwrites this with the TestFlight run number
     # Swift 5 language mode: the HealthKit and WatchConnectivity delegates here predate strict
     # concurrency, and a no-Mac loop pays ten minutes per compile error.
@@ -47,6 +47,13 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSHealthShareUsageDescription: "Pace Coach reads your overnight HRV, resting heart rate and sleep from the watch to judge morning readiness."
+        NSHealthUpdateUsageDescription: "Pace Coach opens runs on your watch, which saves them as workouts in Health."
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dgkenn.pacecoach

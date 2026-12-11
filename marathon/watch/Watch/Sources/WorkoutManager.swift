@@ -11,6 +11,8 @@ import WatchKit
 import CoachCore
 
 final class WorkoutManager: NSObject, ObservableObject {
+    static let shared = WorkoutManager()
+
     /// The optical sensor's reporting delay the block calls allow for (hr-blocks.js lagS).
     static let sensorDelayS = 10.0
     /// A reading older than this is not today's heart rate.

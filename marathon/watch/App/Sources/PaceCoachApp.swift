@@ -2,6 +2,7 @@
 // back (each copyable as the web app's JSON, for the audit), trends, and the Diagnostics console.
 
 import SwiftUI
+import UIKit
 import CoachCore
 
 @main
@@ -31,14 +32,16 @@ struct PaceCoachApp: App {
 struct ContentView: View {
     var body: some View {
         TabView {
-            NavigationStack { CoachView() }
-                .tabItem { Label("Coach", systemImage: "figure.run") }
+            NavigationStack { TodayView() }
+                .tabItem { Label("Today", systemImage: "sun.max") }
+            NavigationStack { PlanView() }
+                .tabItem { Label("Plan", systemImage: "calendar") }
             NavigationStack { RunsView() }
-                .tabItem { Label("Runs", systemImage: "list.bullet") }
+                .tabItem { Label("Runs", systemImage: "figure.run") }
             NavigationStack { TrendsView() }
-                .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
-            NavigationStack { DiagnosticsView() }
-                .tabItem { Label("Diagnostics", systemImage: "stethoscope") }
+                .tabItem { Label("Progress", systemImage: "chart.xyaxis.line") }
+            NavigationStack { MoreView() }
+                .tabItem { Label("More", systemImage: "ellipsis.circle") }
         }
     }
 }
@@ -47,6 +50,7 @@ struct ContentView: View {
 
 struct RunsView: View {
     @EnvironmentObject var coach: CoachStore
+    @State private var importMessage: String?
 
     var body: some View {
         List {
@@ -65,6 +69,17 @@ struct RunsView: View {
         }
         .navigationTitle("Runs")
         .refreshable { coach.reload() }
+        .toolbar {
+            Menu {
+                Button("Paste a run from the web app") {
+                    importMessage = UIPasteboard.general.string.map { coach.importData(Data($0.utf8)) } ?? "The clipboard is empty."
+                }
+                NavigationLink("Import a backup file…") { BackupView() }
+            } label: { Image(systemName: "square.and.arrow.down") }
+        }
+        .alert("Import", isPresented: Binding(get: { importMessage != nil }, set: { if !$0 { importMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(importMessage ?? "") }
     }
 }
 
@@ -82,7 +97,10 @@ struct RunRow: View {
                         .foregroundStyle(r.to > r.from ? .green : r.to < r.from ? .orange : .secondary)
                 }
             }
-            Text(session.title).font(.subheadline)
+            HStack(spacing: 4) {
+                Image(systemName: session.fromWatch ? "applewatch" : "iphone").font(.caption).foregroundStyle(.secondary)
+                Text(session.title).font(.subheadline)
+            }
             if let hb = session.stats.hrBlocks {
                 Text("\(hb.blocksFull)/\(hb.runBlocks) blocks full · \(hb.runningS / 60) min running · "
                      + "\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi"

@@ -1,12 +1,25 @@
 // The watch screens. Readable at a glance mid-stride: one big number, one colour per phase, and the
 // taps on the wrist (and, if on, the voice) doing the talking (see WorkoutManager.play).
 
+import HealthKit
 import SwiftUI
+import WatchKit
 import CoachCore
+
+/// The iPhone's "Start on watch" (HKHealthStore.startWatchApp) arrives here.
+final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+    func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
+        DiagnosticsLog.shared.record("watch", "started from the iPhone")
+        DispatchQueue.main.async {
+            if !WorkoutManager.shared.running { WorkoutManager.shared.start() }
+        }
+    }
+}
 
 @main
 struct PaceCoachWatchApp: App {
-    @StateObject private var workout = WorkoutManager()
+    @WKApplicationDelegateAdaptor private var delegate: WatchAppDelegate
+    @StateObject private var workout = WorkoutManager.shared
     @StateObject private var sync = Connectivity.shared
 
     init() {

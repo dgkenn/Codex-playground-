@@ -126,7 +126,7 @@ public struct LadderState: Codable, Equatable, Sendable {
     }
 }
 
-public enum Light: String, Codable, Sendable { case green, amber }
+public enum Light: String, Codable, Sendable { case green, amber, red }
 
 public struct Step: Equatable, Sendable {
     public let state: LadderState
@@ -174,6 +174,9 @@ extension Progression {
         held.qualifying = qualifying
         if from >= n - 1 {
             return Step(state: held, moved: false, from: from, to: from, skipped: false, why: "top of the ladder")
+        }
+        if light == .red {
+            return Step(state: held, moved: false, from: from, to: from, skipped: false, why: "holding: the body says not now")
         }
         let tr = track(light)
         if qualifying < tr.qualifying {

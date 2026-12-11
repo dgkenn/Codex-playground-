@@ -311,3 +311,148 @@ public struct CompactSession: Codable, Equatable, Sendable {
         try JSONDecoder().decode(CompactSession.self, from: data)
     }
 }
+
+// MARK: - Reading the web app's sessions too
+//
+// A session pasted from the web app (Bluefy) or restored from its backup has the same shape but no
+// `plan`, no `alt`/`effort`, a `stats` with different extras, and numbers that are sometimes decimals.
+// These decoders accept both, so Bluefy runs and watch runs sit in one history.
+
+extension KeyedDecodingContainer {
+    func lenientInt(_ k: Key) -> Int? {
+        if let v = try? decodeIfPresent(Int.self, forKey: k) { return v }
+        if let v = try? decodeIfPresent(Double.self, forKey: k), v.isFinite { return Int(v.rounded()) }
+        return nil
+    }
+
+    func lenientDouble(_ k: Key) -> Double? { try? decodeIfPresent(Double.self, forKey: k) }
+
+    func lenientInts(_ k: Key) -> [Int?] {
+        ((try? decodeIfPresent([Double?].self, forKey: k)) ?? nil)?.map { $0.flatMap { $0.isFinite ? Int($0.rounded()) : nil } } ?? []
+    }
+}
+
+extension SessionHrBlocks {
+    enum CodingKeys: String, CodingKey {
+        case runBlocks, blocksPlanned, blocksFull, blocksCut, runningTargetS, runBlockTargetS, runningS, longestRunBlockS
+        case walkS, peakRunHr, ceilingBpm, floorBpm, endedBy, governedBy, warmupSkippedAtS
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(runBlocks: c.lenientInt(.runBlocks) ?? 0, blocksPlanned: c.lenientInt(.blocksPlanned),
+                  blocksFull: c.lenientInt(.blocksFull) ?? 0, blocksCut: c.lenientInt(.blocksCut) ?? 0,
+                  runningTargetS: c.lenientInt(.runningTargetS), runBlockTargetS: c.lenientInt(.runBlockTargetS) ?? 0,
+                  runningS: c.lenientInt(.runningS) ?? 0, longestRunBlockS: c.lenientInt(.longestRunBlockS) ?? 0,
+                  walkS: c.lenientInt(.walkS) ?? 0, peakRunHr: c.lenientInt(.peakRunHr),
+                  ceilingBpm: c.lenientInt(.ceilingBpm) ?? 0, floorBpm: c.lenientInt(.floorBpm) ?? 0,
+                  endedBy: try? c.decodeIfPresent(String.self, forKey: .endedBy),
+                  governedBy: (try? c.decodeIfPresent(String.self, forKey: .governedBy)) ?? "time",
+                  warmupSkippedAtS: c.lenientInt(.warmupSkippedAtS))
+    }
+}
+
+extension SessionStats {
+    enum CodingKeys: String, CodingKey {
+        case durationS, movingS, distanceM, avgPaceSecKm, avgHr, maxHr, minHr, hrCoveragePct, runningS
+        case ascentM, descentM, gradeKnownPct, splits, source, hrBlocks
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        durationS = c.lenientInt(.durationS) ?? 0
+        movingS = c.lenientInt(.movingS) ?? 0
+        distanceM = c.lenientInt(.distanceM) ?? 0
+        avgPaceSecKm = c.lenientDouble(.avgPaceSecKm)
+        avgHr = c.lenientInt(.avgHr)
+        maxHr = c.lenientInt(.maxHr)
+        minHr = c.lenientInt(.minHr)
+        hrCoveragePct = c.lenientInt(.hrCoveragePct) ?? 0
+        runningS = c.lenientInt(.runningS)
+        ascentM = c.lenientInt(.ascentM)
+        descentM = c.lenientInt(.descentM)
+        gradeKnownPct = c.lenientInt(.gradeKnownPct)
+        splits = try? c.decodeIfPresent([SessionSplit].self, forKey: .splits)
+        source = (try? c.decodeIfPresent(String.self, forKey: .source)) ?? "web"
+        hrBlocks = try? c.decodeIfPresent(SessionHrBlocks.self, forKey: .hrBlocks)
+    }
+
+    static let empty = SessionStats(durationS: 0, movingS: 0, distanceM: 0, avgPaceSecKm: nil, avgHr: nil, maxHr: nil,
+                                    minHr: nil, hrCoveragePct: 0, runningS: nil, ascentM: nil, descentM: nil,
+                                    gradeKnownPct: nil, splits: nil, source: "web", hrBlocks: nil)
+}
+
+extension SessionSplit {
+    enum CodingKeys: String, CodingKey { case n, atS, tookS, paceSecKm }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(n: c.lenientInt(.n) ?? 0, atS: c.lenientInt(.atS) ?? 0, tookS: c.lenientInt(.tookS) ?? 0,
+                  paceSecKm: c.lenientDouble(.paceSecKm) ?? 0)
+    }
+}
+
+extension SessionLog {
+    enum CodingKeys: String, CodingKey { case t, msg }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(t: c.lenientInt(.t) ?? 0, msg: (try? c.decode(String.self, forKey: .msg)) ?? "")
+    }
+}
+
+extension RunPlan {
+    /// The plan a web session ran, from its title ("Run-walk: 5 blocks of up to 4 min") and its blocks.
+    public static func from(title: String, blocks: SessionHrBlocks?) -> RunPlan {
+        var p = RunPlan.standard
+        let nums = title.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
+        if title.hasPrefix("Run-walk"), nums.count >= 2 { p.reps = Int(nums[0]); p.runMin = nums[1] }
+        if let b = blocks {
+            if b.ceilingBpm > 0 { p.ceilingBpm = Double(b.ceilingBpm) }
+            if b.floorBpm > 0 { p.floorBpm = Double(b.floorBpm) }
+            if let planned = b.blocksPlanned, planned > 0 { p.reps = planned }
+            if b.runBlockTargetS > 0 { p.runMin = Double(b.runBlockTargetS) / 60 }
+        }
+        if let i = Ladder.rungs.firstIndex(where: { $0.reps == p.reps && $0.runMin == p.runMin }) {
+            p.walkMin = max(0.5, Ladder.rungs[i].walkMin)
+        }
+        return p
+    }
+}
+
+extension CompactSession {
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let stats = (try? c.decodeIfPresent(SessionStats.self, forKey: .stats)) ?? .empty
+        let title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? "Session"
+        let t = c.lenientInts(.t).compactMap { $0 }
+        self.init(
+            schemaVersion: c.lenientInt(.schemaVersion) ?? 2,
+            startedAt: try c.decode(String.self, forKey: .startedAt),
+            title: title,
+            mode: (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? "intervals",
+            surface: (try? c.decodeIfPresent(String.self, forKey: .surface)) ?? "road",
+            notes: (try? c.decodeIfPresent(String.self, forKey: .notes)) ?? "",
+            stats: stats,
+            stepS: c.lenientInt(.stepS) ?? 5,
+            t0: c.lenientInt(.t0) ?? 0,
+            nFull: c.lenientInt(.nFull) ?? t.count,
+            t: t,
+            hr: Self.fit(c.lenientInts(.hr), t.count),
+            spd: Self.fit(c.lenientInts(.spd), t.count),
+            grd: Self.fit(c.lenientInts(.grd), t.count),
+            acc: Self.fit(c.lenientInts(.acc), t.count),
+            labels: (try? c.decodeIfPresent([SessionLabel].self, forKey: .labels)) ?? [],
+            route: ((try? c.decodeIfPresent([[Double]].self, forKey: .route)) ?? nil) ?? [],
+            log: (try? c.decodeIfPresent([SessionLog].self, forKey: .log)) ?? [],
+            plan: (try? c.decodeIfPresent(RunPlan.self, forKey: .plan)) ?? RunPlan.from(title: title, blocks: stats.hrBlocks),
+            alt: (try? c.decodeIfPresent([Int?].self, forKey: .alt)) ?? nil,
+            effort: (try? c.decodeIfPresent(Effort.self, forKey: .effort)) ?? nil)
+    }
+
+    /// Arrays as long as the time axis (a hand-edited or truncated file must not crash a chart).
+    static func fit(_ xs: [Int?], _ n: Int) -> [Int?] {
+        xs.count >= n ? Array(xs.prefix(n)) : xs + Array(repeating: nil, count: n - xs.count)
+    }
+
+    /// Where a session came from, for the list.
+    public var fromWatch: Bool { stats.source == "watch" }
+}

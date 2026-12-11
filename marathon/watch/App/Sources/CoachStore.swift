@@ -1,5 +1,6 @@
-// The coach on the iPhone: CoachCore.CoachBook, kept in a file, fed every run the watch sends. A run
-// is judged once; when the step changes, the new plan goes to the watch straight away.
+// The coach on the iPhone: CoachCore.CoachBook kept in a file, the bundled training plan, Health
+// readiness, niggles, and every run (watch runs and imported Bluefy runs). A watch run is judged
+// once; when the step changes, the new plan goes to the watch straight away.
 
 import Foundation
 import SwiftUI
@@ -10,8 +11,9 @@ final class CoachStore: ObservableObject {
 
     @Published private(set) var book: CoachBook
     @Published private(set) var runs: [CompactSession] = []
-    /// The latest decision, for the Coach tab's banner.
     @Published private(set) var latest: CoachRecord?
+    @Published private(set) var healthStatus = "not read yet"
+    let plan: TrainingPlan?
 
     private let url: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -20,6 +22,8 @@ final class CoachStore: ObservableObject {
     }()
 
     init() {
+        plan = Bundle.main.url(forResource: "plan", withExtension: "json")
+            .flatMap { try? Data(contentsOf: $0) }.flatMap { try? TrainingPlan.decode($0) }
         if AppInfo.isDemo {
             book = DemoData.book
             runs = DemoData.sessions
@@ -27,40 +31,28 @@ final class CoachStore: ObservableObject {
             return
         }
         book = CoachBook.decoded(try? Data(contentsOf: url))
-        latest = book.state.records.last
+        latest = book.state.records.last(where: { $0.stepWhy != "imported" })
         reload()
     }
 
-    /// Read the runs on the phone and judge any not yet judged, oldest first.
+    // MARK: - runs
+
+    /// Read the runs on the phone and judge any watch run not yet judged, oldest first.
     func reload() {
         guard !AppInfo.isDemo else { return }
         runs = Sessions.store.all()
         var changed = false
         let before = book.plan
-        for s in runs.reversed() {
+        for s in runs.reversed() where s.fromWatch {
             if let rec = book.apply(s) {
                 changed = true
                 latest = rec
+                markDone(on: DateParse.iso(s.startedAt) ?? Date(), type: "run_walk")
                 DiagnosticsLog.shared.record("coach", "\(s.startedAt): \(rec.verdict.rawValue) — \(rec.stepWhy)")
             }
         }
         if changed { save() }
         if book.plan != before || Connectivity.shared.plan != book.plan { pushPlan() }
-    }
-
-    func setRung(_ i: Int) {
-        book.setRung(i)
-        DiagnosticsLog.shared.record("coach", "step set by hand to \(Ladder.rungs[i].label)")
-        save(); pushPlan()
-    }
-
-    func setProfile(ceiling: Double, floor: Double, warmupMin: Double) {
-        if ceiling != book.state.profile.ceilingBaseBpm { book.setCeiling(ceiling) }
-        var p = book.state.profile
-        p.floorBpm = floor
-        p.warmupMin = warmupMin
-        book.setProfile(p)
-        save(); pushPlan()
     }
 
     func delete(_ s: CompactSession) {
@@ -72,6 +64,135 @@ final class CoachStore: ObservableObject {
         book.state.records.last { $0.startedAt == s.startedAt }
     }
 
+    // MARK: - ladder and limits
+
+    func setRung(_ i: Int) {
+        book.setRung(i)
+        DiagnosticsLog.shared.record("coach", "step set by hand to \(Ladder.rungs[i].label)")
+        save(); pushPlan()
+    }
+
+    func setProfile(_ p: CoachProfile) {
+        if p.ceilingBaseBpm != book.state.profile.ceilingBaseBpm { book.setCeiling(p.ceilingBaseBpm) }
+        var q = p
+        q.ceilingSetAt = book.state.profile.ceilingSetAt
+        book.setProfile(q)
+        save(); pushPlan()
+    }
+
+    // MARK: - plan
+
+    var position: PlanPosition { book.state.position }
+
+    func week(offset: Int = 0) -> PlanWeek? {
+        plan?.week(position.phase, position.week + offset)
+    }
+
+    func session(day: Int) -> PlanSession? { week()?.sessions.first { $0.day == day } }
+
+    func isDone(day: Int) -> Bool { position.done.contains(PlanPosition.key(position.phase, position.week, day)) }
+
+    func toggleDone(day: Int) {
+        var p = position
+        let k = PlanPosition.key(p.phase, p.week, day)
+        if let i = p.done.firstIndex(of: k) { p.done.remove(at: i) } else { p.done.append(k) }
+        book.setPosition(p); save()
+    }
+
+    private func markDone(on date: Date, type: String) {
+        let d = TrainingPlan.dayIndex(date)
+        guard session(day: d)?.type == type, !isDone(day: d) else { return }
+        var p = position
+        p.done.append(PlanPosition.key(p.phase, p.week, d))
+        book.setPosition(p)
+    }
+
+    func setWeek(phase: String, week: Int) {
+        var p = position
+        p.phase = phase
+        p.week = max(1, week)
+        book.setPosition(p); save()
+    }
+
+    func nextWeek() {
+        guard let ph = plan?.phase(position.phase) else { return }
+        if position.week < ph.weeks.count { setWeek(phase: ph.phase, week: position.week + 1); return }
+        if let i = plan?.phases.firstIndex(where: { $0.phase == ph.phase }), let next = plan?.phases[safe: i + 1] {
+            setWeek(phase: next.phase, week: 1)
+        }
+    }
+
+    // MARK: - readiness and niggles
+
+    func refreshHealth() async {
+        guard Health.shared.available else { return }
+        _ = await Health.shared.requestAuthorization()
+        let nights = await Health.shared.nights()
+        await MainActor.run {
+            for n in nights { book.record(night: n) }
+            healthStatus = nights.isEmpty ? "no overnight data from the watch yet"
+                                          : "\(nights.count) nights from Health (\(nights.filter { $0.hrvMs != nil }.count) with HRV)"
+            DiagnosticsLog.shared.record("health", healthStatus)
+            save()
+        }
+    }
+
+    func checkIn(soreness: Int, fatigue: Int, stress: Int, illness: Bool, sleepHours: Double?) {
+        let today = CoachBook.day(Date())
+        book.record(night: ReadinessNight(day: today, sleepMin: sleepHours.map { $0 * 60 },
+                                          soreness: soreness, fatigue: fatigue, stress: stress, illness: illness))
+        DiagnosticsLog.shared.record("readiness", "check-in \(today): sore \(soreness) tired \(fatigue) stress \(stress) ill \(illness)")
+        save()
+    }
+
+    var checkedInToday: Bool {
+        book.state.nights.contains { $0.day == CoachBook.day(Date()) && ($0.soreness != nil || $0.illness) }
+    }
+
+    func logPain(_ e: PainEntry) {
+        book.log(pain: e)
+        DiagnosticsLog.shared.record("niggle", "\(e.day) \(e.site) \(e.level)/10 \(e.timing.rawValue)\(e.focal ? " focal" : "")")
+        save()
+    }
+
+    func deletePain(_ e: PainEntry) { book.deletePain(e); save() }
+
+    // MARK: - backup and import
+
+    func backupData() -> Data { PaceCoachBackup(book: book.state, runs: Sessions.store.all()).data() }
+
+    /// A file or pasted text: this app's backup, a web backup, or one web session.
+    func importData(_ data: Data) -> String {
+        if let b = PaceCoachBackup.decode(data) {
+            book.restore(b.book)
+            for r in b.runs { _ = try? Sessions.store.save(r) }
+            runs = Sessions.store.all()
+            save(); pushPlan()
+            return "Restored: \(b.runs.count) runs, step \(book.state.ladder.rung + 1) (\(book.rung.label))."
+        }
+        if let w = WebImport.read(data) {
+            for r in w.runs { _ = try? Sessions.store.save(r) }
+            book.merge(w)
+            var msg = "Imported from the web app: \(w.summary)."
+            if let r = w.rung, r != book.state.ladder.rung {
+                book.setRung(r)
+                msg += " Step set to the web app's: \(Ladder.rungs[r].label)."
+            }
+            runs = Sessions.store.all()
+            save(); pushPlan()
+            DiagnosticsLog.shared.record("import", msg)
+            return msg
+        }
+        return "That is not a Pace Coach backup, a web-app backup, or a copied session."
+    }
+
+    // MARK: - watch
+
+    func startOnWatch() async -> String? {
+        pushPlan()
+        return await Health.shared.startWatchApp()
+    }
+
     private func pushPlan() {
         guard !AppInfo.isDemo else { return }
         Connectivity.shared.setPlan(book.plan)
@@ -79,9 +200,14 @@ final class CoachStore: ObservableObject {
     }
 
     private func save() {
+        guard !AppInfo.isDemo else { objectWillChange.send(); return }
         do { try book.encoded().write(to: url, options: .atomic) } catch {
             DiagnosticsLog.shared.record("coach", "save failed: \(error.localizedDescription)")
         }
         objectWillChange.send()
     }
+}
+
+extension Array {
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
 }

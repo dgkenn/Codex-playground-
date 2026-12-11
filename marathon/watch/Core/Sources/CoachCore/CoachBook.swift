@@ -12,7 +12,26 @@ public struct CoachProfile: Codable, Equatable, Sendable {
     /// Walks end here (heart-rate-reserve floor for resting 67, as the web app computes it).
     public var floorBpm: Double = 133
     public var warmupMin: Double = 5
+    public var age: Double = 30
+    public var restingHr: Double = 67
     public init() {}
+
+    /// Tanaka's age-predicted maximum (the web app's hrMaxFor).
+    public var hrMax: Double { (208 - 0.7 * age).rounded() }
+    /// The web app's floor: 71% of the age-predicted maximum (run/walk rest_pct).
+    public var suggestedFloorBpm: Double { (0.71 * hrMax).rounded() }
+
+    enum CodingKeys: String, CodingKey { case ceilingBaseBpm, ceilingSetAt, floorBpm, warmupMin, age, restingHr }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        ceilingBaseBpm = try c.decodeIfPresent(Double.self, forKey: .ceilingBaseBpm) ?? 165
+        ceilingSetAt = try c.decodeIfPresent(Date.self, forKey: .ceilingSetAt) ?? Date(timeIntervalSince1970: 1_761_332_400)
+        floorBpm = try c.decodeIfPresent(Double.self, forKey: .floorBpm) ?? 133
+        warmupMin = try c.decodeIfPresent(Double.self, forKey: .warmupMin) ?? 5
+        age = try c.decodeIfPresent(Double.self, forKey: .age) ?? 30
+        restingHr = try c.decodeIfPresent(Double.self, forKey: .restingHr) ?? 67
+    }
 }
 
 public struct TalkEntry: Codable, Equatable, Sendable {
@@ -43,11 +62,27 @@ public struct CoachBookState: Codable, Equatable, Sendable {
     public var profile = CoachProfile()
     public var talk: [TalkEntry] = []
     public var records: [CoachRecord] = []
+    public var pain: [PainEntry] = []
+    public var nights: [ReadinessNight] = []
+    public var position = PlanPosition()
     public init() {}
+
+    enum CodingKeys: String, CodingKey { case ladder, profile, talk, records, pain, nights, position }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        ladder = try c.decodeIfPresent(LadderState.self, forKey: .ladder) ?? LadderState(rung: 4)
+        profile = try c.decodeIfPresent(CoachProfile.self, forKey: .profile) ?? CoachProfile()
+        talk = try c.decodeIfPresent([TalkEntry].self, forKey: .talk) ?? []
+        records = try c.decodeIfPresent([CoachRecord].self, forKey: .records) ?? []
+        pain = try c.decodeIfPresent([PainEntry].self, forKey: .pain) ?? []
+        nights = try c.decodeIfPresent([ReadinessNight].self, forKey: .nights) ?? []
+        position = try c.decodeIfPresent(PlanPosition.self, forKey: .position) ?? PlanPosition()
+    }
 }
 
 public final class CoachBook {
-    public private(set) var state: CoachBookState
+    public internal(set) var state: CoachBookState
 
     public init(state: CoachBookState = CoachBookState()) { self.state = state }
 
@@ -66,13 +101,68 @@ public final class CoachBook {
                        walkMin: max(r.walkMin, 0.5), warmupMin: state.profile.warmupMin).clamped()
     }
 
-    /// Green unless something said wait this week: a "hard" talk test, or a run rated 9 or 10.
-    public func light(now: Date = Date()) -> Light {
+    /// progression.js trafficLight with this app's signals. Red: a pain pattern, or readiness says
+    /// rest. Amber: readiness suppressed, a niggle logged this week, a "hard" talk test, a run rated 9+.
+    public func light(now: Date = Date()) -> Light { lightWhy(now: now).light }
+
+    public func lightWhy(now: Date = Date()) -> (light: Light, why: [String]) {
+        var red: [String] = [], amber: [String] = []
+        let today = Self.day(now)
+        if let h = Niggles.hold(Niggles.trend(state.pain, asOf: today)) { red.append("the \(h.site) is a pattern") }
+        let r = readiness(now: now)
+        if r.band == .strained { red.append("morning readiness says rest") }
+        if r.band == .suppressed { amber.append("morning readiness is suppressed") }
         let week = now.addingTimeInterval(-7 * 86_400)
-        if state.talk.contains(where: { $0.at > week && $0.answer == .hard }) { return .amber }
-        if state.records.contains(where: { $0.at > week && ($0.rpe ?? 0) >= 9 }) { return .amber }
-        return .green
+        let weekDay = Self.day(week)
+        if state.pain.contains(where: { $0.day >= weekDay && $0.level >= 2 }) { amber.append("a niggle logged this week") }
+        if state.talk.contains(where: { $0.at > week && $0.answer == .hard }) { amber.append("the last talk test was hard") }
+        if state.records.contains(where: { $0.at > week && ($0.rpe ?? 0) >= 9 }) { amber.append("a run this week rated 9+") }
+        if !red.isEmpty { return (.red, red) }
+        if !amber.isEmpty { return (.amber, amber) }
+        return (.green, [])
     }
+
+    /// Today's readiness from the stored nights (HealthKit plus the morning check-in).
+    public func readiness(now: Date = Date()) -> Readiness {
+        let today = Self.day(now)
+        guard state.nights.contains(where: { $0.day == today }) else {
+            return Readiness(band: .unknown, score: 50, hrvStatus: "no_check_today", reasons: [], override: nil)
+        }
+        return ReadinessCalc.daily(state.nights, asOf: today)
+    }
+
+    public static func day(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    /// Merge a night (by day): new values win, missing ones keep what was there.
+    public func record(night n: ReadinessNight) {
+        if let i = state.nights.firstIndex(where: { $0.day == n.day }) {
+            var m = state.nights[i]
+            m.hrvMs = n.hrvMs ?? m.hrvMs; m.restingHr = n.restingHr ?? m.restingHr; m.sleepMin = n.sleepMin ?? m.sleepMin
+            m.soreness = n.soreness ?? m.soreness; m.fatigue = n.fatigue ?? m.fatigue; m.stress = n.stress ?? m.stress
+            m.illness = n.illness || m.illness
+            state.nights[i] = m
+        } else {
+            state.nights.append(n)
+        }
+        state.nights.sort { $0.day < $1.day }
+        if state.nights.count > 120 { state.nights.removeFirst(state.nights.count - 120) }
+    }
+
+    public func log(pain e: PainEntry) {
+        state.pain.append(e)
+        if state.pain.count > 300 { state.pain.removeFirst(state.pain.count - 300) }
+    }
+
+    public func deletePain(_ e: PainEntry) { state.pain.removeAll { $0 == e } }
+
+    public func setPosition(_ p: PlanPosition) { state.position = p }
+
+    /// Replace everything (restore from a backup).
+    public func restore(_ s: CoachBookState) { state = s }
 
     public func longestRecentRunningS(now: Date = Date()) -> Double? {
         let since = now.addingTimeInterval(-30 * 86_400)
