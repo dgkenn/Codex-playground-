@@ -14,7 +14,8 @@ the repo root) before changing anything.
   - `RunCoach` — per-second decisions → `Cue`s; `SessionRecorder` → `CompactSession`; `SessionStore`; `RunPlan`; `DiagnosticsLog`
   - `Ladder` / `Progression` — the plan's 12 steps and progression.js (judge, headroom, step rules, talk-test offset); `CoachBook` — the step, limits, talk answers and one verdict per run (the iPhone's coach)
   - `AltitudeGrade` + `HillCues` — barometric grade and climb (watch); `Cue.spoken` — the voice lines
-- iPhone: `CoachStore` judges arriving runs and pushes the new plan to the watch; tabs Coach, Runs (charts, map, splits, Copy for Claude), Trends, Diagnostics.
+- iPhone: `CoachStore` (book, bundled `App/Resources/plan.json` from the engine, Health readiness, niggles, import/backup) judges arriving watch runs and pushes the new plan; tabs Today, Plan, Runs, Progress, More. `Health` reads overnight HRV/resting HR/sleep and starts the watch app.
+- Core v0.4: `Readiness` (readiness.js), `Niggles` (load-watch.js), `Plan` (engine plan model), `Backup` (this app's backup, `WebImport` of the web app's backup/sessions), `RunDisplay` (the run face's logic).
 - Watch: `WorkoutManager` (HealthKit workout, altimeter, GPS route, pause), `Voice` (ducks music, then releases it), rating after each run (RPE + talk test), `Outbox` for unsent runs.
 - `Shared/` is compiled into both apps: WatchConnectivity (plan both ways, runs watch → phone as file transfers), plan storage, `AppInfo`
 - Project file: `project.yml` (XcodeGen). `.xcodeproj`, `Info.plist`, `.entitlements` are generated and gitignored.
@@ -30,6 +31,7 @@ the repo root) before changing anything.
 - Branch: develop on `claude/iphone-marathon-training-app-d2xxuc`.
 
 ## Shipped
+- 0.4.0 (18), 11 Dec 2026: Ultra run face (edge-ring interval clock, countdown, zone-coloured HR, live pace); iPhone at web parity: Today, Plan, Runs + import, Progress, More (profile, niggles, readiness from Health, backup); Start on watch.
 - 0.3.0, 11 Dec 2026: coach on the phone, voice, hills, route, ratings, charts.
 - 0.2.0 (8), 11 Dec 2026: first TestFlight upload (iPhone app + embedded watch app, HealthKit entitlement on the watch).
 
