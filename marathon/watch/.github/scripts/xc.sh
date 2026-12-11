@@ -55,7 +55,7 @@ for runtime, devs in devices.items():
             continue
         if want == "watchOS" and "Apple Watch" not in name:
             continue
-        # watchOS: the athlete's watch is an Ultra -- screenshot that shape when the runner has one.
+        # watchOS: prefer an Ultra simulator (the athlete wears one) when the runner has it.
         key = (version, "Ultra" in name, "Pro Max" not in name, "Pro" in name)
         if best is None or key > best[0]:
             best = (key, dev["udid"], name)
