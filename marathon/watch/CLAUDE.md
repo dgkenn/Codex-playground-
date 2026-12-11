@@ -38,5 +38,5 @@ the repo root) before changing anything.
 ## Credentials (names and locations only, never values)
 | Secret | Lives in | Identifiers | Created | Expires |
 |---|---|---|---|---|
-| App Store Connect API key (Admin) | GitHub secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` | Key ID: (not yet) · Issuer ID: (not yet) | not yet | never (revoke to rotate) |
+| App Store Connect API key (Admin) | GitHub secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` | Key ID: `9FCRBTWST5` · Issuer ID: (not yet) | 2026-12-11 (user uploaded the .p8 to the session; secrets not yet set in GitHub) | never (revoke to rotate) |
 | Signing key passphrase | GitHub secret `SIGNING_PASSPHRASE` | encrypts `cert-key.enc` on the `signing` branch | not yet | never |

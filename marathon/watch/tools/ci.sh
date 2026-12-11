@@ -115,7 +115,9 @@ cmd_fetch_report() {
   fetch_reports || return 3
   dest=".ci-report/$lane"; rm -rf "$dest"; mkdir -p "$dest"
   depth="$(echo "$p/latest" | awk -F/ '{print NF}')"
-  git archive FETCH_HEAD "$p/latest" | tar -x -C "$dest" --strip-components="$depth" || { echo "no report at $p"; return 3; }
+  # Paths in a tree are from the repo root; this script runs in marathon/watch.
+  git -C "$(git rev-parse --show-toplevel)" archive FETCH_HEAD "$p/latest" | tar -x -C "$dest" --strip-components="$depth" \
+    || { echo "no report at $p"; return 3; }
   find "$dest" -type f | sort
 }
 

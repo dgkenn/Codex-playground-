@@ -136,6 +136,7 @@ struct RunView: View {
                 Text(phaseName).font(.headline).foregroundStyle(phaseColor)
                 Spacer()
                 Text(AppInfo.fmtClock(workout.phaseElapsed)).font(.headline.monospacedDigit())
+                    .padding(.trailing, 10)   // clear of the page dots
             }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(workout.heartRate.map { String(Int($0)) } ?? "--")

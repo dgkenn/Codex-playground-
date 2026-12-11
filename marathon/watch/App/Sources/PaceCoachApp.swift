@@ -62,7 +62,7 @@ struct RunsView: View {
         }
         .navigationTitle("Runs")
         .onAppear(perform: reload)
-        .onChange(of: sync.sessionsChanged) { _ in reload() }
+        .onChange(of: sync.sessionsChanged) { reload() }
         .refreshable { reload() }
     }
 
