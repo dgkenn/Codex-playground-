@@ -1,0 +1,14 @@
+- 2026-12-11 19:06 PASS c181629 claude/iphone-marathon-training-app-d2xxuc: Watch notes for 0.4 [skip mac]
+- 2026-12-11 19:01 PASS fc10197 claude/iphone-marathon-training-app-d2xxuc: Watch face: pace and distance clear of the edge ring in the corners [skip mac]
+- 2026-12-11 18:58 PASS e0b138c claude/iphone-marathon-training-app-d2xxuc: xc.sh: no apostrophe inside the single-quoted Python [test] [shots-watch]
+- 2026-12-11 18:31 FAIL e88cc75 claude/iphone-marathon-training-app-d2xxuc: Pace Coach 0.4: the web app's features on the iPhone [test] [shots-watch]
+- 2026-12-11 18:29 FAIL cb04ab7 claude/iphone-marathon-training-app-d2xxuc: Watch run face for the Ultra: edge-ring interval clock, block pills, countdown, 
+- 2026-12-11 16:19 PASS cabeace claude/iphone-marathon-training-app-d2xxuc: Watch notes for 0.3 [skip mac]
+- 2026-12-11 16:18 FAIL 1c67402 claude/iphone-marathon-training-app-d2xxuc: Coach tab: the arrow shows whether the step moved; no plan-mismatch note in demo
+- 2026-12-11 16:16 PASS f6c64a8 claude/iphone-marathon-training-app-d2xxuc: xc.sh: ${udid} before a non-ASCII character (bash 3.2 read it as part of the nam
+- 2026-12-11 15:55 FAIL 4d6f076 claude/iphone-marathon-training-app-d2xxuc: Pace Coach 0.3: the coach on the phone, voice, hills, route, ratings [test] [sho
+- 2026-12-11 15:40 PASS fd93dc9 claude/iphone-marathon-training-app-d2xxuc: Watch notes: team ID and the first TestFlight build [skip mac]
+- 2026-12-11 15:31 PASS 4c82fe3 claude/iphone-marathon-training-app-d2xxuc: TestFlight: the skill's certificate-key signing, passphrase derived from the API
+- 2026-12-11 15:28 PASS b0e34b2 claude/iphone-marathon-training-app-d2xxuc: ci.sh: after a dispatch, wait for the run to exist [skip mac]
+- 2026-12-11 15:25 PASS 4b131b9 claude/iphone-marathon-training-app-d2xxuc: CI reports: keep every lane's report when publishing from the subfolder [skip ma
+- 2026-12-11 15:23 PASS 6b66f2e claude/iphone-marathon-training-app-d2xxuc: TestFlight with Apple cloud-managed signing: no passphrase, no signing branch [s

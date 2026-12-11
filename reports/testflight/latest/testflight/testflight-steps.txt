@@ -1,0 +1,7 @@
+build number: 18, version: "0.4.0"
+OK   signing key decrypted
+OK   certificate + profiles ready
+OK   profiles applied to ./PaceCoach.xcodeproj
+OK   archived and exported IPA
+OK   IPA inspected
+OK   uploaded to App Store Connect. Processing takes ~5–30 min, then the build appears in TestFlight

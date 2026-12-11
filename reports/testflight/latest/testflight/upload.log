@@ -1,0 +1,54 @@
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:9: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPrivateKey
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:10: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPublicKey
+
+[34mPublish "build/ios/ipa/PaceCoach.ipa" to App Store Connect[0m
+App name: Pace Coach
+Bundle identifier: com.dgkenn.pacecoach
+Certificate expires: 2027-12-11T15:22:31.000+0000
+Distribution type: App Store
+Min OS version: 17.0
+Provisioned devices: N/A
+Provisions all devices: No
+Supported platforms: iPhoneOS
+Version code: 18
+Version: 0.4.0
+
+[34mUpload "build/ios/ipa/PaceCoach.ipa" to App Store Connect[0m
+Running altool at path '/Applications/Xcode_26.6.app/Contents/SharedFrameworks/ContentDelivery.framework/Resources/altool'...
+
+26.40.1 (174001)
+Running altool at path '/Applications/Xcode_26.6.app/Contents/SharedFrameworks/ContentDelivery.framework/Resources/altool'...
+
+2026-12-11 19:02:48.106  INFO: [ContentDelivery.Uploader.C77050380] 
+==========================================
+UPLOAD SUCCEEDED with no errors, 1 warning
+Delivery UUID: 1a2b21a7-8336-4dc6-ab7b-0ad9b5c02311
+Transferred 2090124 bytes in 0.030 seconds (70.4MB/s, 562.909Mbps)
+==========================================
+{
+  "details" : {
+    "delivery-uuid" : "1a2b21a7-8336-4dc6-ab7b-0ad9b5c02311",
+    "transferred" : "2090124 bytes in 0.030 seconds (70.4MB/s, 562.909Mbps)"
+  },
+  "os-version" : "Version 26.7.3 (Build 25G342)",
+  "success-message" : "No errors, 1 warnings, uploading archive at 'build/ios/ipa/PaceCoach.ipa'.",
+  "tool-path" : "/Applications/Xcode_26.6.app/Contents/SharedFrameworks/ContentDelivery.framework/Resources",
+  "tool-version" : "26.40.1 (174001)",
+  "warnings" : [
+    {
+      "code" : 90725,
+      "message" : "SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution.",
+      "underlying-errors" : [
+
+      ],
+      "user-info" : {
+        "NSLocalizedDescription" : "SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution.",
+        "server_warning" : "{\n    code = 90725;\n    description = \"SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution.\";\n}"
+      }
+    }
+  ]
+}
+
+[32mNo errors uploading "build/ios/ipa/PaceCoach.ipa".[0m

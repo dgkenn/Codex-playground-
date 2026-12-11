@@ -1,0 +1,14 @@
+[32mFound 1 Bundle ID matching specified filters: identifier=com.dgkenn.pacecoach.[0m
+[34mEnable Bundle ID Capabilities for identifier "Pace Coach"[0m
+[34m-- Enabled Bundle ID Capability --[0m
+Id: 64J39RT7B8_HEALTHKIT
+Type: bundleIdCapabilities
+Capability type: HealthKit
+[32mSuccessfully enabled Bundle ID Capabilities for identifier "Pace Coach"[0m
+[32mFound 1 Bundle ID matching specified filters: identifier=com.dgkenn.pacecoach.watchkitapp.[0m
+[34mEnable Bundle ID Capabilities for identifier "Pace Coach Watch"[0m
+[34m-- Enabled Bundle ID Capability --[0m
+Id: T568VQKR93_HEALTHKIT
+Type: bundleIdCapabilities
+Capability type: HealthKit
+[32mSuccessfully enabled Bundle ID Capabilities for identifier "Pace Coach Watch"[0m

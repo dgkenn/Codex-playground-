@@ -1,0 +1,11 @@
+[32mInitialize new keychain to store code signing certificates at /Users/runner/Library/codemagic-cli-tools/keychains/11-12-26_3qx6q6hx.keychain-db[0m
+[32mFound 2 Signing Certificates matching specified filters: certificateType=DISTRIBUTION,IOS_DISTRIBUTION.[0m
+[32mFiltered out 1 Signing Certificate for given private key[0m
+Get Profiles for Bundle ID T568VQKR93
+[32mFound 1 Profile for Bundle ID T568VQKR93 matching specified filters: profileState=ACTIVE, profileType=IOS_APP_STORE.[0m
+Get Profiles for Bundle ID 64J39RT7B8
+[32mFound 1 Profile for Bundle ID 64J39RT7B8 matching specified filters: profileState=ACTIVE, profileType=IOS_APP_STORE.[0m
+[32mFiltered out 2 Profiles that contain Signing Certificate Apple Distribution: Dean Kennedy (R96B4K495V)[0m
+[32mSaved Signing Certificate Apple Distribution: Dean Kennedy (R96B4K495V) to /Users/runner/Library/Developer/Xcode/UserData/Certificates/DISTRIBUTION_R96B4K495V_krg1gmik.p12[0m
+[32mSaved Profile IOS_APP_STORE Pace Coach Watch ios_app_store 1797003153 (8CVUUL37PZ) to '/Users/runner/Library/Developer/Xcode/UserData/Provisioning Profiles/IOS_APP_STORE_8CVUUL37PZ_wpxquypo.mobileprovision'[0m
+[32mSaved Profile IOS_APP_STORE Pace Coach ios_app_store 1797003153 (N4K2R7PNR6) to '/Users/runner/Library/Developer/Xcode/UserData/Provisioning Profiles/IOS_APP_STORE_N4K2R7PNR6_zmok_6u5.mobileprovision'[0m
