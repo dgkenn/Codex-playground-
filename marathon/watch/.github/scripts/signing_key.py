@@ -12,6 +12,7 @@ usage:
   SIGNING_PASSPHRASE=… signing_key.py decrypt IN_FILE       # prints the PEM to stdout
 """
 import base64
+import hashlib
 import os
 import sys
 
@@ -24,10 +25,28 @@ ITERATIONS = 390_000
 MAGIC = b"sigkey1"
 
 
-def _fernet(salt: bytes) -> Fernet:
+def _passphrase() -> str:
+    """SIGNING_PASSPHRASE if set; otherwise derived from the App Store Connect private key.
+
+    This project derives it (one secret fewer for the athlete to make and keep): the .p8 is a
+    256-bit EC key that already lives in GitHub secrets, so the encryption is as strong as the
+    secret that guards the API itself. Rotating the API key changes it: then delete the `signing`
+    branch, revoke the old distribution certificate and run `tools/ci.sh asc provision` again.
+    """
     passphrase = os.environ.get("SIGNING_PASSPHRASE", "")
-    if len(passphrase) < 12:
-        sys.exit("SIGNING_PASSPHRASE secret is missing or shorter than 12 characters")
+    if passphrase:
+        if len(passphrase) < 12:
+            sys.exit("SIGNING_PASSPHRASE secret is shorter than 12 characters")
+        return passphrase
+    p8 = os.environ.get("ASC_PRIVATE_KEY") or os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY") or ""
+    p8 = "\n".join(line.strip() for line in p8.replace("\\n", "\n").strip().splitlines())
+    if "PRIVATE KEY" not in p8:
+        sys.exit("neither SIGNING_PASSPHRASE nor the App Store Connect private key is available")
+    return hashlib.sha256(b"pacecoach-signing-v1\n" + p8.encode()).hexdigest()
+
+
+def _fernet(salt: bytes) -> Fernet:
+    passphrase = _passphrase()
     kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITERATIONS)
     return Fernet(base64.urlsafe_b64encode(kdf.derive(passphrase.encode())))
 

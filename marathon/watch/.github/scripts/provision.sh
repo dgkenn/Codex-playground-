@@ -47,11 +47,10 @@ for id in $ids; do
   done
 done
 
-if [ -z "${SIGNING_PASSPHRASE:-}" ]; then
-  # This project signs with Apple's cloud-managed certificates (see testflight.sh): no key of ours
-  # to store, and in a public repo none should be.
-  say "- signing: Apple cloud-managed (no SIGNING_PASSPHRASE, no \`signing\` branch)"
-elif git ls-remote --exit-code --heads origin signing >/dev/null 2>&1; then
+# No SIGNING_PASSPHRASE in this project: signing_key.py derives the encryption key from the App Store
+# Connect private key (already a secret), so the encrypted key on the public `signing` branch is
+# guarded by a 256-bit secret. Cloud-managed signing was tried first and needs a registered device.
+if git ls-remote --exit-code --heads origin signing >/dev/null 2>&1; then
   say "- signing key: already stored on the \`signing\` branch (kept as is)"
 else
   tmp="$(mktemp -d)"
