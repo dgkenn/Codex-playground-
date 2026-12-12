@@ -3,7 +3,7 @@
 # to the repo root, so they carry the prefix.
 # Compile check on every push that touches app code, plus optional tests and screenshots.
 # Lane tags in the head commit message: [test] runs iOS unit tests, [shots] captures simulator
-# screenshots (add [shots-watch] for the watch too), [skip mac] runs only the Linux Core tests.
+# screenshots (add [shots-watch] for the watch too, [shots-progress] for the Progress tab), [skip mac] runs only the Linux Core tests.
 # Results are published to the `ci-reports` branch; read them with `tools/ci.sh report`.
 name: ios-ci
 
@@ -90,7 +90,8 @@ jobs:
         if: ${{ inputs.screenshots || contains(github.event.head_commit.message, '[shots') }}
         env:
           SHOTS_WATCH: ${{ contains(github.event.head_commit.message, '[shots-watch]') && '1' || '0' }}
-          SHOTS_ARGS: ""   # extra launch arguments, e.g. "--screen=diagnostics"
+          # extra launch arguments: [shots-progress] opens the iPhone app on the Progress tab
+          SHOTS_ARGS: ${{ contains(github.event.head_commit.message, '[shots-progress]') && '--tab=progress' || '' }}
         run: bash .github/scripts/xc.sh shots
       - uses: actions/upload-artifact@v4
         if: always()

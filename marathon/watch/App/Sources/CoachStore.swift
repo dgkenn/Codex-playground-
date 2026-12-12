@@ -33,6 +33,7 @@ final class CoachStore: ObservableObject {
         book = CoachBook.decoded(try? Data(contentsOf: url))
         latest = book.state.records.last(where: { $0.stepWhy != "imported" })
         reload()
+        autoBackup()
     }
 
     // MARK: - runs
@@ -51,7 +52,7 @@ final class CoachStore: ObservableObject {
                 DiagnosticsLog.shared.record("coach", "\(s.startedAt): \(rec.verdict.rawValue) — \(rec.stepWhy)")
             }
         }
-        if changed { save() }
+        if changed { save(); autoBackup(force: true) }
         if book.plan != before || Connectivity.shared.plan != book.plan { pushPlan() }
     }
 
@@ -161,8 +162,11 @@ final class CoachStore: ObservableObject {
 
     func backupData() -> Data { PaceCoachBackup(book: book.state, runs: Sessions.store.all()).data() }
 
-    /// A file or pasted text: this app's backup, a web backup, or one web session.
+    /// A file or pasted text: this app's backup, a web backup or export, or one web session.
+    /// What is here now is backed up first, so an import can always be undone.
     func importData(_ data: Data) -> String {
+        let isBackup = PaceCoachBackup.decode(data) != nil
+        if isBackup || WebImport.read(data) != nil { autoBackup(force: true, note: "before-import") }
         if let b = PaceCoachBackup.decode(data) {
             book.restore(b.book)
             for r in b.runs { _ = try? Sessions.store.save(r) }
@@ -171,19 +175,80 @@ final class CoachStore: ObservableObject {
             return "Restored: \(b.runs.count) runs, step \(book.state.ladder.rung + 1) (\(book.rung.label))."
         }
         if let w = WebImport.read(data) {
+            let had = Set(Sessions.store.all().map(\.startedAt))
             for r in w.runs { _ = try? Sessions.store.save(r) }
             book.merge(w)
+            let new = w.runs.filter { !had.contains($0.startedAt) }.count
             var msg = "Imported from the web app: \(w.summary)."
+            if new < w.runs.count { msg += " \(new) new; \(w.runs.count - new) were already here and were refreshed." }
+            if let a = w.age, let rest = w.restingHr,
+               a != book.state.profile.age || rest != book.state.profile.restingHr {
+                var p = book.state.profile
+                p.age = a; p.restingHr = rest
+                book.setProfile(p)
+                msg += " Profile set to the web app's: age \(Int(a)), resting \(Int(rest))."
+            }
             if let r = w.rung, r != book.state.ladder.rung {
                 book.setRung(r)
                 msg += " Step set to the web app's: \(Ladder.rungs[r].label)."
             }
             runs = Sessions.store.all()
             save(); pushPlan()
+            autoBackup(force: true)
             DiagnosticsLog.shared.record("import", msg)
             return msg
         }
         return "That is not a Pace Coach backup, a web-app backup, or a copied session."
+    }
+
+    // MARK: - automatic backups
+    //
+    // Documents/Backups, visible in the Files app (On My iPhone → Pace Coach): one file a day (the day's
+    // latest state), plus one before every import or restore. The newest 20 are kept.
+
+    @Published private(set) var backups: [URL] = []
+    private var lastAutoBackup = Date.distantPast
+
+    static let backupsDir: URL = {
+        let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Backups", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }()
+
+    func autoBackup(force: Bool = false, note: String? = nil) {
+        guard !AppInfo.isDemo else { return }
+        defer { listBackups() }
+        guard force || Date().timeIntervalSince(lastAutoBackup) > 600 else { return }
+        guard !Sessions.store.all().isEmpty || !book.state.records.isEmpty else { return }
+        lastAutoBackup = Date()
+        var name = PaceCoachBackup.fileName()
+        if let n = note {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HHmmss"
+            name = name.replacingOccurrences(of: ".json", with: "-\(f.string(from: Date()))-\(n).json")
+        }
+        do {
+            try backupData().write(to: Self.backupsDir.appendingPathComponent(name), options: .atomic)
+        } catch {
+            DiagnosticsLog.shared.record("backup", "automatic backup failed: \(error.localizedDescription)")
+            return
+        }
+        let all = backupFiles()
+        for old in all.dropFirst(20) { try? FileManager.default.removeItem(at: old) }
+    }
+
+    private func backupFiles() -> [URL] {
+        let fm = FileManager.default
+        let files = (try? fm.contentsOfDirectory(at: Self.backupsDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        func mod(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+        return files.filter { $0.pathExtension == "json" }.sorted { mod($0) > mod($1) }
+    }
+
+    func listBackups() { backups = backupFiles() }
+
+    func restore(from url: URL) -> String {
+        guard let d = try? Data(contentsOf: url) else { return "Could not read \(url.lastPathComponent)." }
+        return importData(d)
     }
 
     // MARK: - watch

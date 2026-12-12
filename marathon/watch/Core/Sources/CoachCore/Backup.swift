@@ -47,28 +47,72 @@ public struct WebImport: Sendable {
         if let r = rung { parts.append("step \(r + 1) (\(Ladder.rungs[r].label))") }
         if !pain.isEmpty { parts.append("\(pain.count) niggle\(pain.count == 1 ? "" : "s")") }
         if !talk.isEmpty { parts.append("\(talk.count) talk-test answer\(talk.count == 1 ? "" : "s")") }
-        return parts.joined(separator: ", ")
+        if let a = age, let r = restingHr { parts.append("profile (age \(Int(a)), resting \(Int(r)))") }
+        var text = parts.joined(separator: ", ")
+        if skipped > 0 { text += "; left out \(skipped) false start\(skipped == 1 ? "" : "s") under a minute" }
+        return text
     }
 
-    /// A web backup file, or one pasted session. Nil when it is neither.
+    /// The web app's profile (band.profile), when the file carries it.
+    public var age: Double?
+    public var restingHr: Double?
+    /// Sessions in the file too short to keep (false starts).
+    public var skipped = 0
+
+    /// A session worth keeping: at least a minute of samples.
+    static func keep(_ s: CompactSession) -> Bool { (s.t.last ?? 0) >= 60 || s.stats.durationS >= 60 }
+
+    /// A web backup file, the web app's export (Copy all for Claude: {exported_at, settings, sessions}),
+    /// a list of sessions, or one pasted session. Nil when it is none of these.
     public static func read(_ data: Data) -> WebImport? {
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let any = try? JSONSerialization.jsonObject(with: data)
+        if let list = any as? [Any] { return sessions(list) }
+        guard let obj = any as? [String: Any] else { return nil }
         if obj["started_at"] != nil, let s = try? CompactSession.decode(data) {
-            return WebImport(runs: [s])
+            return keep(s) ? WebImport(runs: [s]) : WebImport(skipped: 1)
+        }
+        if let list = obj["sessions"] as? [Any] {
+            var out = sessions(list)
+            if let settings = obj["settings"] as? [String: Any] {
+                let keys = settings.compactMapValues { $0 as? String }
+                out.readSettings(keys)
+            }
+            return out
         }
         guard let keys = obj["keys"] as? [String: String] else { return nil }
         var out = WebImport()
         for (k, v) in keys where k.hasPrefix("band.session.") && k != "band.session.index" && k != "band.session.active" {
-            if let s = try? CompactSession.decode(Data(v.utf8)), !s.t.isEmpty { out.runs.append(s) }
+            if let s = try? CompactSession.decode(Data(v.utf8)) {
+                if keep(s) { out.runs.append(s) } else { out.skipped += 1 }
+            }
         }
         out.runs.sort { $0.startedAt > $1.startedAt }
+        out.readSettings(keys)
+        return out
+    }
+
+    static func sessions(_ list: [Any]) -> WebImport {
+        var out = WebImport()
+        for item in list {
+            guard let d = try? JSONSerialization.data(withJSONObject: item), let s = try? CompactSession.decode(d) else { continue }
+            if keep(s) { out.runs.append(s) } else { out.skipped += 1 }
+        }
+        out.runs.sort { $0.startedAt > $1.startedAt }
+        return out
+    }
+
+    mutating func readSettings(_ keys: [String: String]) {
+        if let p = keys["band.profile"].flatMap({ try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }) {
+            age = (p["age"] as? NSNumber)?.doubleValue
+            restingHr = (p["hrRest"] as? NSNumber)?.doubleValue
+        }
         if let r = keys["band.rung"].flatMap({ try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }),
            let runMin = (r["run_min"] as? NSNumber)?.doubleValue {
             let reps = (r["reps"] as? NSNumber)?.intValue
-            out.rung = Ladder.rungs.firstIndex { $0.runMin == runMin && (reps == nil || $0.reps == reps) }
+            rung = Ladder.rungs.firstIndex { $0.runMin == runMin && (reps == nil || $0.reps == reps) }
         }
         if let p = keys["band.pain"], let list = try? JSONDecoder().decode([PainEntry].self, from: Data(p.utf8)) {
-            out.pain = list
+            pain = list
         }
         if let t = keys["band.talk"], let arr = try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [[String: Any]] {
             let iso = ISO8601DateFormatter()
@@ -76,10 +120,9 @@ public struct WebImport: Sendable {
             for a in arr {
                 guard let ans = (a["answer"] as? String).flatMap(TalkAnswer.init(rawValue:)),
                       let at = (a["at"] as? String).flatMap({ iso.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) }) else { continue }
-                out.talk.append(TalkEntry(answer: ans, at: at))
+                talk.append(TalkEntry(answer: ans, at: at))
             }
         }
-        return out
     }
 }
 
@@ -110,5 +153,12 @@ public enum DateParse {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+    }
+
+    /// "YYYY-MM-DD" at local midnight.
+    public static func day(_ s: String) -> Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: s)
     }
 }

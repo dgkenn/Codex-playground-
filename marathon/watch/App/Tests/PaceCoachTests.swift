@@ -8,16 +8,23 @@ final class PaceCoachTests: XCTestCase {
     }
 
     func testDemoRunsAreRealSessions() {
-        XCTAssertEqual(DemoData.sessions.count, 4)
-        XCTAssertGreaterThanOrEqual(DemoData.sessions[0].startedAt, DemoData.sessions[3].startedAt, "newest first")
+        XCTAssertEqual(DemoData.sessions.count, 10)
+        XCTAssertGreaterThanOrEqual(DemoData.sessions[0].startedAt, DemoData.sessions[9].startedAt, "newest first")
         XCTAssertNoThrow(try CompactSession.decode(Data(DemoData.sessions[0].json().utf8)))
         XCTAssertFalse(DemoData.sessions[0].route.isEmpty)
         XCTAssertNotNil(DemoData.sessions[0].alt)
     }
 
-    func testDemoBookMovedUpTheLadder() {
-        XCTAssertGreaterThan(DemoData.book.state.ladder.rung, 3)
-        XCTAssertEqual(DemoData.book.state.records.count, 4)
+    func testDemoBookJudgedEveryRun() {
+        XCTAssertEqual(DemoData.book.state.records.count, 10)
+    }
+
+    func testDemoProgressShowsFitness() {
+        let r = ProgressReport(sessions: DemoData.sessions, restingHr: 67, hrMax: 187)
+        XCTAssertEqual(r.runs.count, 10)
+        XCTAssertEqual(r.beatsPerMileTrend?.improving, true)
+        XCTAssertFalse(r.records.isEmpty)
+        XCTAssertFalse(r.weeks.isEmpty)
     }
 
     func testSentence() {

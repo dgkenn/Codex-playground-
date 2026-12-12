@@ -30,18 +30,22 @@ struct PaceCoachApp: App {
 }
 
 struct ContentView: View {
+    /// `--tab=progress` (CI screenshots) opens on that tab.
+    @State private var tab: String = ProcessInfo.processInfo.arguments
+        .first { $0.hasPrefix("--tab=") }.map { String($0.dropFirst(6)) } ?? "today"
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             NavigationStack { TodayView() }
-                .tabItem { Label("Today", systemImage: "sun.max") }
+                .tabItem { Label("Today", systemImage: "sun.max") }.tag("today")
             NavigationStack { PlanView() }
-                .tabItem { Label("Plan", systemImage: "calendar") }
+                .tabItem { Label("Plan", systemImage: "calendar") }.tag("plan")
             NavigationStack { RunsView() }
-                .tabItem { Label("Runs", systemImage: "figure.run") }
+                .tabItem { Label("Runs", systemImage: "figure.run") }.tag("runs")
             NavigationStack { TrendsView() }
-                .tabItem { Label("Progress", systemImage: "chart.xyaxis.line") }
+                .tabItem { Label("Progress", systemImage: "chart.xyaxis.line") }.tag("progress")
             NavigationStack { MoreView() }
-                .tabItem { Label("More", systemImage: "ellipsis.circle") }
+                .tabItem { Label("More", systemImage: "ellipsis.circle") }.tag("more")
         }
     }
 }
@@ -71,7 +75,7 @@ struct RunsView: View {
         .refreshable { coach.reload() }
         .toolbar {
             Menu {
-                Button("Paste a run from the web app") {
+                Button("Paste runs from the web app") {
                     importMessage = UIPasteboard.general.string.map { coach.importData(Data($0.utf8)) } ?? "The clipboard is empty."
                 }
                 NavigationLink("Import a backup file…") { BackupView() }
@@ -134,7 +138,10 @@ enum DateText {
 /// Screenshots (`--demo`): runs made by the real coach on a loop near the river, judged by the real
 /// coach book. No files touched.
 enum DemoData {
-    static let sessions: [CompactSession] = (0..<4).map { make(daysAgo: Double(9 - $0 * 3), rung: 3 + min($0, 1)) }.reversed()
+    /// Ten runs over four weeks, getting fitter (screenshots only).
+    static let sessions: [CompactSession] = (0..<10).map { i in
+        make(daysAgo: Double(27 - i * 3), rung: 2 + i / 3, fitness: Double(i) / 9)
+    }.reversed()
 
     static let book: CoachBook = {
         let b = CoachBook()
@@ -145,15 +152,15 @@ enum DemoData {
         return b
     }()
 
-    private static func make(daysAgo: Double, rung: Int) -> CompactSession {
+    private static func make(daysAgo: Double, rung: Int, fitness: Double) -> CompactSession {
         let r = Ladder.rungs[rung]
         let plan = RunPlan(ceilingBpm: 165, floorBpm: 133, runMin: r.runMin, reps: r.reps, walkMin: r.walkMin, warmupMin: 5)
         let coach = RunCoach(plan: plan, startedAt: Date().addingTimeInterval(-daysAgo * 86_400 - 3_600))
         var hr = 105.0, dist = 0.0
         for s in 0...2400 {
             let run = coach.phase == .run
-            hr = run ? min(156 - daysAgo / 2, 128 + coach.phaseElapsed / 9) : max(118, hr - 0.5)
-            dist += run ? 2.2 + (9 - daysAgo) * 0.02 : 1.5
+            hr = run ? min(160 - 6 * fitness, 128 + coach.phaseElapsed / (8 + 3 * fitness)) : max(112, hr - 0.4 - 0.2 * fitness)
+            dist += run ? 2.15 + 0.2 * fitness : 1.5
             let a = dist / 4000 * 2 * Double.pi
             coach.location(t: Double(s), lat: 42.3290 + 0.004 * sin(a), lon: -71.0500 + 0.006 * cos(a))
             _ = coach.tick(t: Double(s), hr: hr, distanceM: dist, altitudeM: 4 + 3 * sin(dist / 180))

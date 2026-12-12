@@ -148,6 +148,24 @@ struct BackupView: View {
     @State private var importing = false
     @State private var message: String?
     @State private var file: URL?
+    @State private var restoreTarget: URL?
+
+    static func label(_ url: URL) -> String {
+        let n = url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "pacecoach-backup-", with: "")
+        let parts = n.split(separator: "-")
+        guard parts.count >= 3 else { return n }
+        let day = parts.prefix(3).joined(separator: "-")
+        var text = DateParse.day(day).map { $0.formatted(date: .abbreviated, time: .omitted) } ?? day
+        if n.hasSuffix("before-import") { text += " · before an import" }
+        return text
+    }
+
+    static func detail(_ url: URL) -> String {
+        let v = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let when = v?.contentModificationDate?.formatted(date: .omitted, time: .shortened) ?? ""
+        let size = ByteCountFormatter.string(fromByteCount: Int64(v?.fileSize ?? 0), countStyle: .file)
+        return [when, size].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     var body: some View {
         List {
@@ -158,7 +176,7 @@ struct BackupView: View {
                     Button { file = writeBackup() } label: { Label("Make a backup", systemImage: "doc.badge.plus") }
                 }
             }
-            Section(footer: Text("Accepts this app's backup, the web app's backup (Save backup in Bluefy: its runs, step, niggles and talk tests come across), or a single session from the web app's Copy session.")) {
+            Section(footer: Text("Accepts this app's backup, the web app's backup (Save backup in Bluefy: its runs, step, niggles and talk tests come across), the web app's export of all sessions, or a single session from Copy session. Runs already here are refreshed, not doubled.")) {
                 Button { importing = true } label: { Label("Restore or import a file…", systemImage: "square.and.arrow.down") }
                 Button {
                     if let s = UIPasteboard.general.string { message = coach.importData(Data(s.utf8)) }
@@ -166,6 +184,28 @@ struct BackupView: View {
                 } label: { Label("Import from the clipboard", systemImage: "doc.on.clipboard") }
             }
             if let m = message { Section { Text(m) } }
+            Section(header: Text("Automatic backups"),
+                    footer: Text("Saved on this iPhone every day the app is used, after each run and before every import, newest 20 kept. Also in the Files app: On My iPhone → Pace Coach → Backups.")) {
+                if coach.backups.isEmpty { Text("None yet: the first is made when there is a run to keep.").foregroundStyle(.secondary) }
+                ForEach(coach.backups, id: \.self) { url in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Self.label(url)).font(.subheadline)
+                            Text(Self.detail(url)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }.buttonStyle(.borderless)
+                        Button("Restore") { restoreTarget = url }.buttonStyle(.borderless)
+                    }
+                }
+            }
+        }
+        .onAppear { coach.listBackups() }
+        .confirmationDialog("Restore this backup?", isPresented: Binding(get: { restoreTarget != nil }, set: { if !$0 { restoreTarget = nil } }),
+                            titleVisibility: .visible) {
+            Button("Restore") { if let u = restoreTarget { message = coach.restore(from: u) }; restoreTarget = nil }
+        } message: {
+            Text("The ladder, limits and history go back to this backup; runs in it are put back. What is here now is backed up first.")
         }
         .navigationTitle("Backup")
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText, .data]) { result in
