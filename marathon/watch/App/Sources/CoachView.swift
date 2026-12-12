@@ -26,7 +26,7 @@ struct CoachView: View {
                                                     : "Steady track: two good runs in a row")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    if sync.plan != book.plan && !AppInfo.isDemo {
+                    if sync.plan != coach.outgoingPlan && !AppInfo.isDemo {
                         Text("The watch has a different plan for today (\(sync.plan.summary)).")
                             .font(.footnote).foregroundStyle(.orange)
                     }

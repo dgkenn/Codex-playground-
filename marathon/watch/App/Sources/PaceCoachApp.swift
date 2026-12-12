@@ -78,6 +78,12 @@ struct RunsView: View {
                 Button("Paste runs from the web app") {
                     importMessage = UIPasteboard.general.string.map { coach.importData(Data($0.utf8)) } ?? "The clipboard is empty."
                 }
+                Button("Bring in runs from Health (other apps)") {
+                    Task {
+                        let m = await coach.importFromHealth(all: true)
+                        await MainActor.run { importMessage = m ?? "Nothing new." }
+                    }
+                }
                 NavigationLink("Import a backup file…") { BackupView() }
             } label: { Image(systemName: "square.and.arrow.down") }
         }
@@ -102,13 +108,18 @@ struct RunRow: View {
                 }
             }
             HStack(spacing: 4) {
-                Image(systemName: session.fromWatch ? "applewatch" : "iphone").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: session.fromWatch ? "applewatch" : session.fromHealth ? "heart.text.square" : "iphone")
+                    .font(.caption).foregroundStyle(.secondary)
                 Text(session.title).font(.subheadline)
             }
             if let hb = session.stats.hrBlocks {
                 Text("\(hb.blocksFull)/\(hb.runBlocks) blocks full · \(hb.runningS / 60) min running · "
                      + "\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi"
                      + (hb.peakRunHr.map { " · peak \($0)" } ?? ""))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if session.fromHealth {
+                Text("\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi · \((session.stats.runningS ?? 0) / 60) min running"
+                     + (session.stats.avgHr.map { " · avg \($0)" } ?? ""))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

@@ -17,6 +17,7 @@ struct MoreView: View {
                 NavigationLink { ReadinessHistoryView() } label: { Label("Morning readiness", systemImage: "bed.double") }
             }
             Section {
+                NavigationLink { MorningBriefSettings() } label: { Label("Morning brief and runs from other apps", systemImage: "bell.badge") }
                 NavigationLink { BackupView() } label: { Label("Backup, restore and import", systemImage: "externaldrive") }
                 NavigationLink { DiagnosticsView() } label: { Label("Diagnostics", systemImage: "stethoscope") }
             }

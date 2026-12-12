@@ -27,6 +27,13 @@ final class Health {
             HKQuantityType(.heartRateRecoveryOneMinute),
             HKCategoryType(.sleepAnalysis),
             HKObjectType.workoutType(),
+            // Runs recorded by other apps and watches (Garmin, Strava, Workout…), to import.
+            HKQuantityType(.heartRate),
+            HKQuantityType(.distanceWalkingRunning),
+            HKQuantityType(.runningSpeed),
+            HKQuantityType(.runningPower),
+            HKQuantityType(.stepCount),
+            HKSeriesType.workoutRoute(),
         ]
         do {
             try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: read)
@@ -87,6 +94,91 @@ final class Health {
         let start = Date().addingTimeInterval(-Double(days) * 86_400)
         return await samples(type, since: start).compactMap { s in
             (s as? HKQuantitySample).map { HealthPoint(date: $0.startDate, value: $0.quantity.doubleValue(for: unit)) }
+        }
+    }
+
+    // MARK: - runs from other apps
+
+    /// Running workouts in Health not written by Pace Coach and not already here, as sessions.
+    func externalRuns(since: Date, skipping existing: [CompactSession]) async -> [CompactSession] {
+        guard available else { return [] }
+        let pred = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForWorkouts(with: .running),
+            HKQuery.predicateForSamples(withStart: since, end: Date()),
+        ])
+        let workouts: [HKWorkout] = await withCheckedContinuation { cont in
+            let q = HKSampleQuery(sampleType: .workoutType(), predicate: pred, limit: HKObjectQueryNoLimit,
+                                  sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, s, error in
+                if let error { DiagnosticsLog.shared.record("health", "workouts: \(error.localizedDescription)") }
+                cont.resume(returning: (s as? [HKWorkout]) ?? [])
+            }
+            store.execute(q)
+        }
+        var out: [CompactSession] = []
+        for w in workouts {
+            let bundle = w.sourceRevision.source.bundleIdentifier
+            if bundle.hasPrefix("com.dgkenn.pacecoach") { continue }
+            if HealthImport.isDuplicate(w.startDate, of: existing + out) { continue }
+            if let s = await session(for: w) { out.append(s) }
+        }
+        DiagnosticsLog.shared.record("health", "\(workouts.count) running workouts since \(CoachBook.day(since)), \(out.count) new from other apps")
+        return out
+    }
+
+    private func session(for w: HKWorkout) async -> CompactSession? {
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        var ws = WorkoutSamples(start: w.startDate, end: w.endDate, sourceName: w.sourceRevision.source.name,
+                                totalDistanceM: w.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity()?.doubleValue(for: .meter()))
+        let src = w.sourceRevision.source
+        ws.hr = await during(w, HKQuantityType(.heartRate), source: src).map { ($0.startDate, $0.quantity.doubleValue(for: bpm)) }
+        ws.distance = await during(w, HKQuantityType(.distanceWalkingRunning), source: src)
+            .map { ($0.startDate, $0.endDate, $0.quantity.doubleValue(for: .meter())) }
+        ws.speed = await during(w, HKQuantityType(.runningSpeed), source: src)
+            .map { ($0.startDate, $0.quantity.doubleValue(for: HKUnit.meter().unitDivided(by: .second()))) }
+        ws.power = await during(w, HKQuantityType(.runningPower), source: src).map { ($0.startDate, $0.quantity.doubleValue(for: .watt())) }
+        ws.steps = await during(w, HKQuantityType(.stepCount), source: src).map { ($0.startDate, $0.endDate, $0.quantity.doubleValue(for: .count())) }
+        ws.route = await route(for: w)
+        return HealthImport.session(ws)
+    }
+
+    /// Samples inside the workout: the workout's own app's when it wrote them, else one other source's
+    /// (the one with the most), so two devices' distance is never added together.
+    private func during(_ w: HKWorkout, _ type: HKQuantityType, source: HKSource) async -> [HKQuantitySample] {
+        let all = await samples(type, from: w.startDate, to: w.endDate).compactMap { $0 as? HKQuantitySample }
+        let own = all.filter { $0.sourceRevision.source == source }
+        if !own.isEmpty { return own }
+        let groups = Dictionary(grouping: all) { $0.sourceRevision.source.bundleIdentifier }
+        return groups.values.max { $0.count < $1.count } ?? []
+    }
+
+    private func route(for w: HKWorkout) async -> [(at: Date, lat: Double, lon: Double)] {
+        let routes: [HKWorkoutRoute] = await withCheckedContinuation { cont in
+            let q = HKSampleQuery(sampleType: HKSeriesType.workoutRoute(), predicate: HKQuery.predicateForObjects(from: w),
+                                  limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, s, _ in
+                cont.resume(returning: (s as? [HKWorkoutRoute]) ?? [])
+            }
+            store.execute(q)
+        }
+        guard let r = routes.first else { return [] }
+        return await withCheckedContinuation { cont in
+            var pts: [(at: Date, lat: Double, lon: Double)] = []
+            var done = false
+            let q = HKWorkoutRouteQuery(route: r) { _, locations, finished, error in
+                if let locations { for l in locations { pts.append((at: l.timestamp, lat: l.coordinate.latitude, lon: l.coordinate.longitude)) } }
+                if (finished || error != nil) && !done { done = true; cont.resume(returning: pts) }
+            }
+            store.execute(q)
+        }
+    }
+
+    private func samples(_ type: HKSampleType, from: Date, to: Date) async -> [HKSample] {
+        await withCheckedContinuation { cont in
+            let pred = HKQuery.predicateForSamples(withStart: from, end: to, options: [])
+            let q = HKSampleQuery(sampleType: type, predicate: pred, limit: HKObjectQueryNoLimit,
+                                  sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, s, _ in
+                cont.resume(returning: s ?? [])
+            }
+            store.execute(q)
         }
     }
 

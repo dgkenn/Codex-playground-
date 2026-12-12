@@ -367,6 +367,9 @@ final class WorkoutManager: NSObject, ObservableObject {
         case let .easeOff(hr):
             banner = "Ease off — \(hr)"
             device.play(.directionDown)
+        case let .easeOffPower(watts, target):
+            banner = "Ease off — \(watts) W, aim under \(target)"
+            device.play(.directionDown)
         case .hrLost:
             banner = "No heart rate — blocks on the clock"
             device.play(.failure)

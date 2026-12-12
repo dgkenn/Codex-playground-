@@ -15,6 +15,8 @@ public struct RunPlan: Codable, Equatable, Sendable {
     public var walkMin: Double
     /// The walk warm-up before the first block. Skippable on the watch.
     public var warmupMin: Double
+    /// Running power (W) that settles at the ceiling, learned from past runs (PowerGuide); nil until known.
+    public var ceilingWatts: Double? = nil
 
     public static let standard = RunPlan(ceilingBpm: 165, floorBpm: 133, runMin: 4, reps: 5, walkMin: 2, warmupMin: 5)
 

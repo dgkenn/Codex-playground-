@@ -36,18 +36,29 @@ final class CoachStore: ObservableObject {
         }
         book = CoachBook.decoded(try? Data(contentsOf: url))
         latest = book.state.records.last(where: { $0.stepWhy != "imported" })
+        powerModel = PowerGuide.fit(Sessions.store.all().filter(\.fromWatch))
         reload()
         autoBackup()
     }
 
     // MARK: - runs
 
+    /// The athlete's power-to-heart-rate line from recent watch runs with power (PowerGuide).
+    private(set) var powerModel: PowerModel?
+
+    /// The plan the watch runs: the book's, plus the watts that settle at the ceiling once learned.
+    var outgoingPlan: RunPlan {
+        var p = book.plan
+        p.ceilingWatts = PowerGuide.ceilingWatts(powerModel, ceilingBpm: p.ceilingBpm)
+        return p
+    }
+
     /// Read the runs on the phone and judge any watch run not yet judged, oldest first.
     func reload() {
         guard !AppInfo.isDemo else { return }
         runs = Sessions.store.all()
         var changed = false
-        let before = book.plan
+        let before = outgoingPlan
         for s in runs.reversed() where s.fromWatch {
             if let rec = book.apply(s) {
                 changed = true
@@ -57,7 +68,9 @@ final class CoachStore: ObservableObject {
             }
         }
         if changed { save(); autoBackup(force: true) }
-        if book.plan != before || Connectivity.shared.plan != book.plan { pushPlan() }
+        if changed { powerModel = PowerGuide.fit(runs.filter(\.fromWatch)) }
+        if outgoingPlan != before || Connectivity.shared.plan != outgoingPlan { pushPlan() }
+        MorningBrief.reschedule(self)
     }
 
     func delete(_ s: CompactSession) {
@@ -148,6 +161,11 @@ final class CoachStore: ObservableObject {
             vo2 = v
             cardioRecovery = rec
             save()
+            MorningBrief.reschedule(self)
+        }
+        if UserDefaults.standard.object(forKey: Self.autoImportKey) as? Bool ?? true {
+            let msg = await importFromHealth()
+            if let msg { await MainActor.run { DiagnosticsLog.shared.record("health", msg) } }
         }
     }
 
@@ -214,6 +232,30 @@ final class CoachStore: ObservableObject {
         return "That is not a Pace Coach backup, a web-app backup, or a copied session."
     }
 
+    // MARK: - runs from other apps (Apple Health)
+
+    static let autoImportKey = "pacecoach.healthImport.auto"
+    private static let importedUntilKey = "pacecoach.healthImport.until"
+
+    /// Running workouts other apps wrote to Health since the last look (90 days the first time).
+    /// Returns a sentence when something came in, nil when nothing new.
+    @discardableResult
+    func importFromHealth(all: Bool = false) async -> String? {
+        guard Health.shared.available else { return nil }
+        let last = UserDefaults.standard.object(forKey: Self.importedUntilKey) as? Date
+        let since = all || last == nil ? Date().addingTimeInterval(-90 * 86_400) : last!.addingTimeInterval(-86_400)
+        let existing = Sessions.store.all()
+        let found = await Health.shared.externalRuns(since: since, skipping: existing)
+        await MainActor.run {
+            for s in found { _ = try? Sessions.store.save(s) }
+            UserDefaults.standard.set(Date(), forKey: Self.importedUntilKey)
+            if !found.isEmpty { runs = Sessions.store.all(); autoBackup(force: true) }
+        }
+        if found.isEmpty { return all ? "No new runs from other apps in Health." : nil }
+        let names = Set(found.map { $0.notes.replacingOccurrences(of: "Imported from Apple Health, recorded by ", with: "").dropLast() })
+        return "Brought in \(found.count) run\(found.count == 1 ? "" : "s") from Health (\(names.sorted().joined(separator: ", ")))."
+    }
+
     // MARK: - automatic backups
     //
     // Documents/Backups, visible in the Files app (On My iPhone → Pace Coach): one file a day (the day's
@@ -273,7 +315,7 @@ final class CoachStore: ObservableObject {
 
     private func pushPlan() {
         guard !AppInfo.isDemo else { return }
-        Connectivity.shared.setPlan(book.plan)
+        Connectivity.shared.setPlan(outgoingPlan)
         objectWillChange.send()
     }
 

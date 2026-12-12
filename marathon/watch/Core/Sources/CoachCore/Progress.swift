@@ -138,7 +138,7 @@ public struct RunMetrics: Equatable, Sendable, Identifiable {
         let distance = s.stats.distanceM > 0 ? s.stats.distanceM : Int(zip(s.spd, dt).reduce(0.0) { $0 + Double($1.0 ?? 0) / 10 * $1.1 })
         let hrSamples = s.hr.filter { ($0 ?? 0) > 30 }.count
         let coverage = s.stats.hrCoveragePct > 0 ? s.stats.hrCoveragePct : Int((Double(hrSamples) / Double(n) * 100).rounded())
-        let rung = Ladder.rungs.firstIndex { $0.reps == s.plan.reps && abs($0.runMin - s.plan.runMin) < 0.01 }
+        let rung = s.fromHealth ? nil : Ladder.rungs.firstIndex { $0.reps == s.plan.reps && abs($0.runMin - s.plan.runMin) < 0.01 }
         let mile = s.stats.splits?.filter { $0.tookS > 240 }.map(\.tookS).min()
 
         return RunMetrics(startedAt: s.startedAt, date: date, fromWatch: s.fromWatch, durationS: duration, distanceM: distance,

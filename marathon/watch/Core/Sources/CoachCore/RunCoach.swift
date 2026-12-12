@@ -14,6 +14,8 @@ public enum Cue: Equatable, Sendable {
     case cooldown(reason: String)
     /// Heart rate is heading for the ceiling (once a block), so the block is not cut short.
     case easeOff(hr: Int)
+    /// Running power is above what the ceiling allows, before heart rate has caught up (once a block).
+    case easeOffPower(watts: Int, target: Int)
     /// No heart rate for `lostAfterS`: the blocks fall back to the clock.
     case hrLost
     case hrBack
@@ -34,6 +36,7 @@ public final class RunCoach {
     public let grade = AltitudeGrade()
     private let hills = HillCues()
     private var easedThisBlock = false
+    private var powerWatch: PowerWatch?
     private var hrLostSaid = false
     private var lastHrT: Double?
     private var hadHr = false
@@ -42,6 +45,7 @@ public final class RunCoach {
 
     public init(plan: RunPlan, startedAt: Date, lagS: Double = 10, device: String = "Apple Watch") {
         self.plan = plan
+        powerWatch = plan.ceilingWatts.map { PowerWatch(ceilingWatts: $0) }
         blocks = plan.makeBlocks(lagS: lagS)
         recorder = SessionRecorder(startedAt: startedAt, plan: plan, device: device)
         recorder.log(0, "heart rate calls the blocks — each ends at \(Int(plan.ceilingBpm)) bpm or "
@@ -82,6 +86,7 @@ public final class RunCoach {
     public func tick(t: Double, hr: Double?, distanceM: Double?, altitudeM: Double? = nil,
                      speedMps: Double? = nil, cadence: Double? = nil, powerW: Double? = nil) -> [Cue] {
         lastT = t
+        powerWatch?.add(powerW, at: t)
         var cues: [Cue] = []
         let reading = (hr ?? 0) > 0 ? hr : nil
         if let reading {
@@ -125,6 +130,13 @@ public final class RunCoach {
             easedThisBlock = true
             recorder.log(t, "“Ease off. Heart rate \(Int(reading!)).”")
             cues.append(.easeOff(hr: Int(reading!)))
+        }
+
+        if blocks.phase == .run, !easedThisBlock, let pw = powerWatch, pw.tooHard(blockElapsedS: blocks.elapsed(t)),
+           (reading ?? 0) < plan.ceilingBpm - easeOffMarginBpm, let m = pw.mean {
+            easedThisBlock = true
+            recorder.log(t, "“Ease off a little.” power \(Int(m)) W, the ceiling allows about \(Int(pw.ceilingWatts)) W (heart rate \(reading.map { String(Int($0)) } ?? "--"))")
+            cues.append(.easeOffPower(watts: Int(m), target: Int(pw.ceilingWatts)))
         }
 
         if let a = altitudeM, let d = distanceM { grade.add(distanceM: d, altitudeM: a) }
