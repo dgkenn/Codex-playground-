@@ -49,6 +49,11 @@ public struct RunMetrics: Equatable, Sendable, Identifiable {
     public let peakRunHr: Int?
     public let ceilingBpm: Int?
     public let rpe: Int?
+    /// Steps per minute in the run blocks (watch runs).
+    public let cadence: Double?
+    /// Watts of running power per heartbeat-per-minute in the run blocks: like beats per mile, but
+    /// unaffected by hills, wind or GPS (watch runs with power).
+    public let wattsPerBeat: Double?
 
     public static let zoneNames = ["Below Z1", "Z1", "Z2", "Z3", "Z4", "Z5"]
     /// Heart-rate-reserve fractions where Z1…Z5 start.
@@ -91,6 +96,11 @@ public struct RunMetrics: Equatable, Sendable, Identifiable {
             runSecs += dt[i]
             guard let h = s.hr[i], h > 30, let v = s.spd[i], v >= 10 else { continue }
             pairs.append((s.t[i], Double(h), Double(v) / 10))
+        }
+        var cads: [Double] = [], wpb: [Double] = []
+        for i in 0..<n where labels[i] == "run" {
+            if let c = s.cad?[i], c > 100 { cads.append(Double(c)) }
+            if let w = s.pwr?[i], w > 50, let h = s.hr[i], h > 60 { wpb.append(Double(w) / Double(h)) }
         }
         var bpm: Double?, pace: Double?, drift: Double?
         if pairs.count >= 12 {
@@ -136,7 +146,9 @@ public struct RunMetrics: Equatable, Sendable, Identifiable {
                           beatsPerMile: bpm, runPaceSecMi: pace, hrr60: median(drops), toFloorS: median(floors),
                           driftPct: drift, fullBlocksPct: full, trimp: trimp, zoneS: zones, fastestMileS: mile,
                           peakRunHr: hb?.peakRunHr, ceilingBpm: hb.map(\.ceilingBpm).flatMap { $0 > 0 ? $0 : nil },
-                          rpe: s.effort?.rpe)
+                          rpe: s.effort?.rpe,
+                          cadence: cads.count >= 12 ? cads.reduce(0, +) / Double(cads.count) : nil,
+                          wattsPerBeat: wpb.count >= 12 ? wpb.reduce(0, +) / Double(wpb.count) : nil)
     }
 
     /// The block label in force at each sample.
@@ -289,6 +301,7 @@ public struct ProgressReport: Sendable {
     public var recoveryTrend: Trend? { trend(\.hrr60, lowerIsBetter: false, noise: 0.05) }
     public var paceTrend: Trend? { trend(\.runPaceSecMi, lowerIsBetter: true) }
     public var driftTrend: Trend? { trend(\.driftPct, lowerIsBetter: true, noise: 0.15) }
+    public var wattsPerBeatTrend: Trend? { trend(\.wattsPerBeat, lowerIsBetter: false) }
 
     // MARK: records
 

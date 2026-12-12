@@ -6,6 +6,12 @@ import Foundation
 import HealthKit
 import CoachCore
 
+struct HealthPoint: Identifiable, Equatable {
+    var id: Date { date }
+    let date: Date
+    let value: Double
+}
+
 final class Health {
     static let shared = Health()
     let store = HKHealthStore()
@@ -17,6 +23,8 @@ final class Health {
         let read: Set<HKObjectType> = [
             HKQuantityType(.heartRateVariabilitySDNN),
             HKQuantityType(.restingHeartRate),
+            HKQuantityType(.vo2Max),
+            HKQuantityType(.heartRateRecoveryOneMinute),
             HKCategoryType(.sleepAnalysis),
             HKObjectType.workoutType(),
         ]
@@ -62,6 +70,24 @@ final class Health {
                            restingHr: v.rhr.last,
                            sleepMin: v.sleepMin > 0 ? v.sleepMin : nil)
         }.sorted { $0.day < $1.day }
+    }
+
+    /// Apple's cardio fitness estimate (VO2 max, ml/kg/min), from outdoor walks and runs with the watch.
+    func vo2Max(days: Int = 365) async -> [HealthPoint] {
+        await points(HKQuantityType(.vo2Max), unit: HKUnit(from: "ml/kg*min"), days: days)
+    }
+
+    /// Apple's cardio recovery: heart-rate drop one minute after a workout ends (bpm).
+    func cardioRecovery(days: Int = 365) async -> [HealthPoint] {
+        await points(HKQuantityType(.heartRateRecoveryOneMinute), unit: HKUnit.count().unitDivided(by: .minute()), days: days)
+    }
+
+    private func points(_ type: HKQuantityType, unit: HKUnit, days: Int) async -> [HealthPoint] {
+        guard available else { return [] }
+        let start = Date().addingTimeInterval(-Double(days) * 86_400)
+        return await samples(type, since: start).compactMap { s in
+            (s as? HKQuantitySample).map { HealthPoint(date: $0.startDate, value: $0.quantity.doubleValue(for: unit)) }
+        }
     }
 
     private func samples(_ type: HKSampleType, since: Date) async -> [HKSample] {

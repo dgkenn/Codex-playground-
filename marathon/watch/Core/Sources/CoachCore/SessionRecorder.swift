@@ -19,6 +19,13 @@ public final class SessionRecorder {
     private(set) public var distanceM: [Double?] = []
     private(set) public var grade: [Double?] = []
     private(set) public var altitudeM: [Double?] = []
+    /// The watch's own speed (Apple's running speed or GPS Doppler, smoothed), m/s; nil where it had none.
+    private(set) public var speedMps: [Double?] = []
+    /// Steps per minute (pedometer) and running power (W, Apple Watch), when the watch has them.
+    private(set) public var cadence: [Double?] = []
+    private(set) public var powerW: [Double?] = []
+    /// Share of heart-rate time from the armband rather than the wrist, set before `compact`.
+    public var hrBandPct: Int?
     /// [t, lat, lon], one point per `routeStepS`.
     private(set) public var routePts: [(t: Int, lat: Double, lon: Double)] = []
     public static let routeStepS = 15
@@ -34,7 +41,8 @@ public final class SessionRecorder {
     }
 
     public func sample(t seconds: Double, hr bpm: Double?, distanceM d: Double?, grade g: Double? = nil,
-                       altitudeM alt: Double? = nil) {
+                       altitudeM alt: Double? = nil, speedMps v: Double? = nil, cadence spm: Double? = nil,
+                       powerW w: Double? = nil) {
         let s = Int(seconds.rounded())
         if let last = t.last, s <= last { return }        // one sample per second, in order
         t.append(s)
@@ -42,6 +50,9 @@ public final class SessionRecorder {
         distanceM.append(d)
         grade.append(g)
         altitudeM.append(alt)
+        speedMps.append(v)
+        cadence.append(spm)
+        powerW.append(w)
     }
 
     /// A GPS fix. Kept one per `routeStepS` (the route draws a map; distance comes from the watch).
@@ -89,11 +100,20 @@ public final class SessionRecorder {
     /// The latest speed (m/s), for the watch face.
     public func currentSpeed() -> Double? { t.isEmpty ? nil : speed(at: t.count - 1) }
 
+    /// Speed to record at sample `i`: the watch's own when it had one, else from the distance trace.
+    func bestSpeed(at i: Int) -> Double? { speedMps[i] ?? speed(at: i) }
+
+    private static func mean(_ xs: [Double?]) -> Int? {
+        let v = xs.compactMap { $0 }.filter { $0 > 0 }
+        return v.isEmpty ? nil : Int((v.reduce(0, +) / Double(v.count)).rounded())
+    }
+
     public func stats(summary: HrBlockSummary?) -> SessionStats {
         let known = hr.compactMap { $0 }
         let duration = (t.last ?? 0) - (t.first ?? 0)
         let dist = distanceM.compactMap { $0 }.max() ?? 0
-        let moving = (0..<t.count).filter { (speed(at: $0) ?? 0) > 0.5 }.count
+        let moving = (0..<t.count).filter { (bestSpeed(at: $0) ?? 0) > 0.5 }.count
+        let runningIdx = (0..<t.count).filter { (bestSpeed(at: $0) ?? 0) > 1.6 }
         return SessionStats(
             durationS: duration,
             movingS: moving,
@@ -109,12 +129,16 @@ public final class SessionRecorder {
             gradeKnownPct: t.isEmpty ? 0 : Int((100 * Double(grade.compactMap { $0 }.count) / Double(t.count)).rounded()),
             splits: splits(),
             source: "watch",
-            hrBlocks: summary.map { SessionHrBlocks($0, plan: plan) })
+            hrBlocks: summary.map { SessionHrBlocks($0, plan: plan) },
+            avgCadence: Self.mean(runningIdx.map { cadence[$0] }),
+            avgPowerW: Self.mean(runningIdx.map { powerW[$0] }),
+            hrBandPct: hrBandPct)
     }
 
     public func compact(summary: HrBlockSummary?) -> CompactSession {
         let st = stats(summary: summary)
         var gt: [Int] = [], ghr: [Int?] = [], gspd: [Int?] = [], ggrd: [Int?] = [], galt: [Int?] = []
+        var gcad: [Int?] = [], gpwr: [Int?] = []
         let byT = Dictionary(t.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         let t0 = t.first ?? 0, tEnd = t.last ?? 0
         var k = t0
@@ -125,7 +149,9 @@ public final class SessionRecorder {
             if let i = idx {
                 gt.append(t[i] - t0)
                 ghr.append(hr[i].map { Int($0.rounded()) })
-                gspd.append(speed(at: i).map { Int(($0 * 10).rounded()) })
+                gspd.append(bestSpeed(at: i).map { Int(($0 * 10).rounded()) })
+                gcad.append(cadence[i].map { Int($0.rounded()) })
+                gpwr.append(powerW[i].map { Int($0.rounded()) })
                 ggrd.append(grade[i].map { Int(($0 * 10_000).rounded()) })
                 galt.append(altitudeM[i].map { Int(($0 * 10).rounded()) })
             }
@@ -139,7 +165,7 @@ public final class SessionRecorder {
             title: plan.title,
             mode: "intervals",
             surface: "road",
-            notes: "Recorded by Pace Coach on the \(device). Heart rate from the watch.",
+            notes: "Recorded by Pace Coach on the \(device). " + Self.hrNote(hrBandPct),
             stats: st,
             stepS: Self.stepS,
             t0: t0,
@@ -154,7 +180,17 @@ public final class SessionRecorder {
             log: logLines,
             plan: plan,
             alt: galt.contains { $0 != nil } ? galt : nil,
-            effort: nil)
+            effort: nil,
+            cad: gcad.contains { $0 != nil } ? gcad : nil,
+            pwr: gpwr.contains { $0 != nil } ? gpwr : nil)
+    }
+
+    static func hrNote(_ bandPct: Int?) -> String {
+        switch bandPct {
+        case nil, 0?: return "Heart rate from the watch."
+        case 100?: return "Heart rate from the Polar armband."
+        case let p?: return "Heart rate from the Polar armband (\(p)% of the time) and the watch."
+        }
     }
 }
 
@@ -265,6 +301,10 @@ public struct SessionStats: Codable, Equatable, Sendable {
     public let splits: [SessionSplit]?
     public let source: String
     public let hrBlocks: SessionHrBlocks?
+    /// Watch extras: steps per minute and watts while running, and the armband's share of heart rate.
+    public var avgCadence: Int? = nil
+    public var avgPowerW: Int? = nil
+    public var hrBandPct: Int? = nil
 }
 
 /// The web app's compact session (session-format.js, schema_version 2), plus the plan it ran.
@@ -292,10 +332,13 @@ public struct CompactSession: Codable, Equatable, Sendable {
     public let alt: [Int?]?
     /// The athlete's own rating, added after the run.
     public var effort: Effort?
+    /// Steps per minute and running power (W), five-second grid like `hr` (watch runs only).
+    public var cad: [Int?]? = nil
+    public var pwr: [Int?]? = nil
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version", startedAt = "started_at", title, mode, surface, notes, stats
-        case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan, alt, effort
+        case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan, alt, effort, cad, pwr
     }
 
     /// The text to paste: one line, keys in a stable order.
@@ -355,7 +398,7 @@ extension SessionHrBlocks {
 extension SessionStats {
     enum CodingKeys: String, CodingKey {
         case durationS, movingS, distanceM, avgPaceSecKm, avgHr, maxHr, minHr, hrCoveragePct, runningS
-        case ascentM, descentM, gradeKnownPct, splits, source, hrBlocks
+        case ascentM, descentM, gradeKnownPct, splits, source, hrBlocks, avgCadence, avgPowerW, hrBandPct
     }
 
     public init(from d: Decoder) throws {
@@ -375,6 +418,9 @@ extension SessionStats {
         splits = try? c.decodeIfPresent([SessionSplit].self, forKey: .splits)
         source = (try? c.decodeIfPresent(String.self, forKey: .source)) ?? "web"
         hrBlocks = try? c.decodeIfPresent(SessionHrBlocks.self, forKey: .hrBlocks)
+        avgCadence = c.lenientInt(.avgCadence)
+        avgPowerW = c.lenientInt(.avgPowerW)
+        hrBandPct = c.lenientInt(.hrBandPct)
     }
 
     static let empty = SessionStats(durationS: 0, movingS: 0, distanceM: 0, avgPaceSecKm: nil, avgHr: nil, maxHr: nil,
@@ -445,7 +491,9 @@ extension CompactSession {
             log: (try? c.decodeIfPresent([SessionLog].self, forKey: .log)) ?? [],
             plan: (try? c.decodeIfPresent(RunPlan.self, forKey: .plan)) ?? RunPlan.from(title: title, blocks: stats.hrBlocks),
             alt: (try? c.decodeIfPresent([Int?].self, forKey: .alt)) ?? nil,
-            effort: (try? c.decodeIfPresent(Effort.self, forKey: .effort)) ?? nil)
+            effort: (try? c.decodeIfPresent(Effort.self, forKey: .effort)) ?? nil,
+            cad: c.contains(.cad) ? Self.fit(c.lenientInts(.cad), t.count) : nil,
+            pwr: c.contains(.pwr) ? Self.fit(c.lenientInts(.pwr), t.count) : nil)
     }
 
     /// Arrays as long as the time axis (a hand-edited or truncated file must not crash a chart).

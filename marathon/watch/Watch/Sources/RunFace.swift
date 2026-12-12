@@ -104,9 +104,17 @@ struct RunFace: View {
                             .font(.system(size: w * 0.36, weight: .bold, design: .rounded).width(.condensed).monospacedDigit())
                             .foregroundStyle(FacePalette.zone(d.zone).opacity(dim ? 0.7 : 1))
                             .contentTransition(.numericText())
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: w * 0.07))
-                            .foregroundStyle(Color.red.opacity(dim ? 0.5 : 0.9))
+                        VStack(spacing: 0) {
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: w * 0.07))
+                                .foregroundStyle(Color.red.opacity(dim ? 0.5 : 0.9))
+                            // Which sensor: the armband, or the wrist filling in.
+                            if let src = workout.hrSource {
+                                Text(src == .band ? "ARM" : "WRIST")
+                                    .font(.system(size: w * 0.042, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                         Spacer(minLength: 0)
                         if let g = workout.gradePct, abs(g) >= 2 {
                             Text("\(g > 0 ? "▲" : "▼")\(abs(g))%")

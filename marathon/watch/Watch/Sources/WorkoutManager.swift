@@ -1,5 +1,7 @@
 // The run on the watch: a HealthKit workout session (so the app keeps running with the screen off),
-// heart rate and distance from the watch, height from the barometer, a GPS route, and
+// heart rate from the Polar armband over Bluetooth (HeartBand) with the wrist sensor as the fallback
+// (CoachCore.HrFusion), pace from Apple's running speed or GPS Doppler (SpeedFilter), cadence from the
+// pedometer, running power, distance from the watch, height from the barometer, a GPS route, and
 // CoachCore.RunCoach deciding everything once a second. This file only reads sensors, plays taps and
 // the voice, and publishes state for the screen.
 
@@ -24,6 +26,11 @@ final class WorkoutManager: NSObject, ObservableObject {
     private var routeBuilder: HKWorkoutRouteBuilder?
     private let location = CLLocationManager()
     private let altimeter = CMAltimeter()
+    private let pedometer = CMPedometer()
+    private var fusion = HrFusion()
+    private var speedFilter = SpeedFilter()
+    private var cadence: (spm: Double, at: Date)?
+    private var power: (w: Double, at: Date)?
     private var coach: RunCoach?
     private var timer: Timer?
     private var startDate: Date?
@@ -38,6 +45,9 @@ final class WorkoutManager: NSObject, ObservableObject {
     @Published var running = false
     @Published var paused = false
     @Published var heartRate: Double?
+    /// Where the heart rate on the face came from.
+    @Published var hrSource: HrSource?
+    @Published var cadenceSpm: Double?
     @Published var elapsed: Double = 0
     @Published var phase: BlockPhase = .warmup
     @Published var rep = 0
@@ -71,9 +81,13 @@ final class WorkoutManager: NSObject, ObservableObject {
             HKQuantityType(.heartRate),
             HKQuantityType(.distanceWalkingRunning),
             HKQuantityType(.activeEnergyBurned),
+            HKQuantityType(.runningSpeed),
+            HKQuantityType(.runningPower),
+            HKQuantityType(.stepCount),
             HKObjectType.workoutType(),
         ]
-        let share: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+        let share: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute(),
+                                        HKQuantityType(.runningSpeed), HKQuantityType(.runningPower)]
         store.requestAuthorization(toShare: share, read: read) { ok, error in
             DiagnosticsLog.shared.record("health", "authorization ok=\(ok) \(error?.localizedDescription ?? "")")
             if let error { DispatchQueue.main.async { self.message = error.localizedDescription } }
@@ -93,6 +107,12 @@ final class WorkoutManager: NSObject, ObservableObject {
         paused = false
         lastHrAt = nil
         heartRate = nil
+        hrSource = nil
+        cadenceSpm = nil
+        fusion = HrFusion()
+        speedFilter = SpeedFilter()
+        cadence = nil
+        power = nil
         distanceM = 0
         altitudeM = nil
         demoT = 0
@@ -117,7 +137,11 @@ final class WorkoutManager: NSObject, ObservableObject {
             do {
                 let s = try HKWorkoutSession(healthStore: store, configuration: config)
                 let b = s.associatedWorkoutBuilder()
-                b.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: config)
+                let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: config)
+                for type in [HKQuantityType(.runningSpeed), HKQuantityType(.runningPower)] {
+                    source.enableCollection(for: type, predicate: nil)
+                }
+                b.dataSource = source
                 s.delegate = self
                 b.delegate = self
                 session = s
@@ -153,11 +177,31 @@ final class WorkoutManager: NSObject, ObservableObject {
         }
         location.startUpdatingLocation()
         DiagnosticsLog.shared.record("gps", "started, authorization \(location.authorizationStatus.rawValue)")
+        if CMPedometer.isCadenceAvailable() {
+            pedometer.startUpdates(from: Date()) { [weak self] data, _ in
+                guard let c = data?.currentCadence?.doubleValue, c > 0 else { return }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.cadence = (c * 60, Date())
+                    self.fusion.cadence(c * 60, at: self.activeT())
+                }
+            }
+        }
+        let band = HeartBand.shared
+        band.onReading = { [weak self] bpm in
+            guard let self, self.running, !self.paused else { return }
+            self.fusion.band(bpm, at: self.activeT())
+        }
+        band.connect()
+        if band.rememberedId != nil { DiagnosticsLog.shared.record("band", "asking for \(band.rememberedName ?? "the band")") }
     }
 
     private func stopSensors() {
         altimeter.stopRelativeAltitudeUpdates()
         location.stopUpdatingLocation()
+        pedometer.stopUpdates()
+        HeartBand.shared.onReading = nil
+        HeartBand.shared.disconnect()
     }
 
     /// Seconds of running time: wall time minus pauses.
@@ -202,6 +246,8 @@ final class WorkoutManager: NSObject, ObservableObject {
         guard let coach else { running = false; return }
         let now = Date()
         let t = AppInfo.isDemo ? demoT : activeT(now)
+        coach.recorder.hrBandPct = fusion.bandPct
+        if let pct = fusion.bandPct { coach.note(t, "heart rate from the armband \(pct)% of the time, the wrist the rest") }
         let result = coach.finish(t: t)
         self.coach = nil
         stopSensors()
@@ -254,24 +300,47 @@ final class WorkoutManager: NSObject, ObservableObject {
         if paused { return }
         let t: Double
         var hr: Double?
+        var speed: Double?
         if AppInfo.isDemo {
             demoT += 1
             t = demoT
             hr = demoHeartRate(coach)
             heartRate = hr
+            hrSource = .band
             distanceM += coach.phase == .run ? 2.2 : 1.5
             altitudeM = 4 + 3 * sin(distanceM / 150)
+            speed = coach.phase == .run ? 2.2 : 1.5
         } else {
             t = activeT()
-            if let at = lastHrAt, Date().timeIntervalSince(at) <= Self.freshS { hr = heartRate }
+            let (reading, note) = fusion.read(at: t)
+            hr = reading?.bpm
+            heartRate = reading?.bpm
+            if let reading {
+                if hrSource != reading.source {
+                    if hrSource != nil { coach.note(t, "heart rate now from the \(reading.source == .band ? "armband" : "wrist")") }
+                    DiagnosticsLog.shared.record("hr", "source \(reading.source.rawValue)")
+                }
+                hrSource = reading.source
+                lastHrAt = Date()
+            }
+            if let note {
+                coach.note(t, note)
+                DiagnosticsLog.shared.record("hr", note)
+            }
+            speed = speedFilter.value(at: t, fallback: coach.recorder.currentSpeed())
         }
+        let now = Date()
+        let spm = cadence.flatMap { now.timeIntervalSince($0.at) <= 10 ? $0.spm : nil }
+        let watts = power.flatMap { now.timeIntervalSince($0.at) <= 10 ? $0.w : nil }
+        cadenceSpm = spm
         elapsed = t
-        for cue in coach.tick(t: t, hr: hr, distanceM: distanceM, altitudeM: altitudeM) { play(cue) }
+        for cue in coach.tick(t: t, hr: hr, distanceM: distanceM, altitudeM: altitudeM,
+                              speedMps: speed, cadence: spm, powerW: watts) { play(cue) }
         phase = coach.phase
         rep = coach.rep
         phaseElapsed = coach.phaseElapsed
         distance = distanceM
-        paceMps = coach.recorder.currentSpeed()
+        paceMps = speed
         gradePct = coach.currentGrade.map { Int(($0 * 100).rounded()) }
         refreshDisplay()
     }
@@ -354,6 +423,12 @@ extension WorkoutManager: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         let good = locations.filter { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 50 }
         guard !good.isEmpty else { return }
+        if let last = good.last, last.speed >= 0 {
+            DispatchQueue.main.async {
+                guard self.running, !self.paused else { return }
+                self.speedFilter.gps(last.speed, accuracy: last.speedAccuracy, at: self.activeT())
+            }
+        }
         routeBuilder?.insertRouteData(good) { _, error in
             if let error { DiagnosticsLog.shared.record("gps", "route insert: \(error.localizedDescription)") }
         }
@@ -392,8 +467,18 @@ extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
     func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
         let hrType = HKQuantityType(.heartRate)
         let distType = HKQuantityType(.distanceWalkingRunning)
+        let speedType = HKQuantityType(.runningSpeed)
+        let powerType = HKQuantityType(.runningPower)
         var bpm: Double?
         var metres: Double?
+        var mps: Double?
+        var watts: Double?
+        if collectedTypes.contains(speedType), let q = workoutBuilder.statistics(for: speedType)?.mostRecentQuantity() {
+            mps = q.doubleValue(for: HKUnit.meter().unitDivided(by: .second()))
+        }
+        if collectedTypes.contains(powerType), let q = workoutBuilder.statistics(for: powerType)?.mostRecentQuantity() {
+            watts = q.doubleValue(for: .watt())
+        }
         if collectedTypes.contains(hrType), let q = workoutBuilder.statistics(for: hrType)?.mostRecentQuantity() {
             bpm = q.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
         }
@@ -401,11 +486,12 @@ extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
             metres = q.doubleValue(for: .meter())
         }
         DispatchQueue.main.async {
-            if let bpm {
-                self.heartRate = bpm
-                self.lastHrAt = Date()
-            }
+            guard self.running else { return }
+            let t = self.activeT()
+            if let bpm { self.fusion.wrist(bpm, at: t) }
             if let metres { self.distanceM = metres }
+            if let mps { self.speedFilter.apple(mps, at: t) }
+            if let watts { self.power = (watts, Date()) }
         }
     }
 }

@@ -143,6 +143,11 @@ enum DemoData {
         make(daysAgo: Double(27 - i * 3), rung: 2 + i / 3, fitness: Double(i) / 9)
     }.reversed()
 
+    /// Apple's cardio fitness creeping up over two months.
+    static let vo2: [HealthPoint] = (0..<9).map { i in
+        HealthPoint(date: Date().addingTimeInterval(-Double(56 - i * 7) * 86_400), value: 38.2 + Double(i) * 0.35 + (i % 2 == 0 ? 0.2 : -0.1))
+    }
+
     static let book: CoachBook = {
         let b = CoachBook()
         b.setRung(3, now: Date().addingTimeInterval(-12 * 86_400))
@@ -163,7 +168,8 @@ enum DemoData {
             dist += run ? 2.1 + 0.4 * fitness : 1.5
             let a = dist / 4000 * 2 * Double.pi
             coach.location(t: Double(s), lat: 42.3290 + 0.004 * sin(a), lon: -71.0500 + 0.006 * cos(a))
-            _ = coach.tick(t: Double(s), hr: hr, distanceM: dist, altitudeM: 4 + 3 * sin(dist / 180))
+            _ = coach.tick(t: Double(s), hr: hr, distanceM: dist, altitudeM: 4 + 3 * sin(dist / 180),
+                           cadence: run ? 160 + 10 * fitness : 112, powerW: run ? 205 + 20 * fitness : 95)
         }
         var session = coach.finish(t: 2400)
         session.effort = Effort(rpe: 6, talk: nil)

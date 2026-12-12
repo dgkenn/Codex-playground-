@@ -109,7 +109,9 @@ private let zoneColors: [Color] = [.gray.opacity(0.5), .blue, .green, .yellow, .
 // MARK: - Fitness
 
 private struct FitnessPage: View {
+    @EnvironmentObject var coach: CoachStore
     let r: ProgressReport
+    private var vo2: [HealthPoint] { coach.vo2 }
 
     var body: some View {
         let headlines = r.headlines
@@ -145,6 +147,49 @@ private struct FitnessPage: View {
             if let last = r.runs.last(where: { $0.toFloorS != nil }), let s = last.toFloorS {
                 LabeledContent("Back to the floor, last run", value: "\(ProgressReport.clock(s)) min")
                     .font(.subheadline)
+            }
+        }
+        if !vo2.isEmpty {
+            Section {
+                ChartHeader(title: "Cardio fitness (VO₂ max)", value: vo2.last.map { String(format: "%.1f", $0.value) })
+                Chart(vo2) { p in
+                    LineMark(x: .value("day", p.date, unit: .day), y: .value("VO2", p.value))
+                        .interpolationMethod(.monotone)
+                    PointMark(x: .value("day", p.date, unit: .day), y: .value("VO2", p.value))
+                }
+                .foregroundStyle(.pink)
+                .chartYScale(domain: .automatic(includesZero: false))
+                .frame(height: 150)
+                caption("Apple's estimate from outdoor walks and runs with the watch (ml/kg/min). It moves slowly: a point or two over a few months is real progress.")
+            }
+        }
+        if r.runs.contains(where: { $0.wattsPerBeat != nil }) {
+            Section {
+                ChartHeader(title: "Watts per heartbeat", value: r.runs.last?.wattsPerBeat.map { String(format: "%.2f", $0) },
+                            trend: r.wattsPerBeatTrend)
+                Chart(r.runs.filter { $0.wattsPerBeat != nil }) { m in
+                    LineMark(x: .value("day", m.date, unit: .day), y: .value("W/bpm", m.wattsPerBeat!))
+                    PointMark(x: .value("day", m.date, unit: .day), y: .value("W/bpm", m.wattsPerBeat!))
+                }
+                .foregroundStyle(.orange)
+                .chartYScale(domain: .automatic(includesZero: false))
+                .frame(height: 140)
+                caption("Running power (from the watch) per beat in the run blocks. Higher is fitter, and unlike beats per mile it is not fooled by hills, wind or GPS.")
+            }
+        }
+        if r.runs.contains(where: { $0.cadence != nil }) {
+            Section {
+                ChartHeader(title: "Cadence in the run blocks", value: r.runs.last?.cadence.map { "\(Int($0.rounded())) spm" })
+                Chart {
+                    RuleMark(y: .value("lo", 160)).foregroundStyle(.green.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
+                    RuleMark(y: .value("hi", 180)).foregroundStyle(.green.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
+                    ForEach(r.runs.filter { $0.cadence != nil }) { m in
+                        PointMark(x: .value("day", m.date, unit: .day), y: .value("spm", m.cadence!))
+                    }
+                }
+                .chartYScale(domain: .automatic(includesZero: false))
+                .frame(height: 130)
+                caption("Steps per minute. Short, quick steps (between the dashed lines, 160–180) land softer and spare shins and knees; it rises by itself as running gets easier.")
             }
         }
         Section {

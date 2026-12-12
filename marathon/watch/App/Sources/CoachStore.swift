@@ -13,6 +13,9 @@ final class CoachStore: ObservableObject {
     @Published private(set) var runs: [CompactSession] = []
     @Published private(set) var latest: CoachRecord?
     @Published private(set) var healthStatus = "not read yet"
+    /// Apple's cardio fitness (VO2 max) and one-minute cardio recovery, read from Health.
+    @Published private(set) var vo2: [HealthPoint] = []
+    @Published private(set) var cardioRecovery: [HealthPoint] = []
     let plan: TrainingPlan?
 
     private let url: URL = {
@@ -27,6 +30,7 @@ final class CoachStore: ObservableObject {
         if AppInfo.isDemo {
             book = DemoData.book
             runs = DemoData.sessions
+            vo2 = DemoData.vo2
             latest = book.state.records.last
             return
         }
@@ -129,11 +133,20 @@ final class CoachStore: ObservableObject {
         guard Health.shared.available else { return }
         _ = await Health.shared.requestAuthorization()
         let nights = await Health.shared.nights()
+        let v = await Health.shared.vo2Max()
+        let rec = await Health.shared.cardioRecovery()
         await MainActor.run {
             for n in nights { book.record(night: n) }
             healthStatus = nights.isEmpty ? "no overnight data from the watch yet"
                                           : "\(nights.count) nights from Health (\(nights.filter { $0.hrvMs != nil }.count) with HRV)"
             DiagnosticsLog.shared.record("health", healthStatus)
+            // Every 14 days: resting heart rate from Health (zones, load and readiness use it).
+            if let change = book.refreshRestingFromHealth() {
+                DiagnosticsLog.shared.record("profile", change)
+                pushPlan()
+            }
+            vo2 = v
+            cardioRecovery = rec
             save()
         }
     }

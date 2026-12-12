@@ -65,6 +65,7 @@ struct StartView: View {
     @EnvironmentObject var workout: WorkoutManager
     @EnvironmentObject var sync: Connectivity
     @State private var voiceOn = Voice.shared.enabled
+    @ObservedObject private var band = HeartBand.shared
 
     private var stepText: String {
         if let i = Ladder.index(of: sync.plan) { return "Step \(i + 1) of \(Ladder.rungs.count)" }
@@ -90,6 +91,13 @@ struct StartView: View {
                     .tint(.green)
                     Toggle("Spoken cues", isOn: $voiceOn)
                         .onChange(of: voiceOn) { Voice.shared.enabled = voiceOn }
+                    NavigationLink { SensorView() } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Heart-rate sensor")
+                            Text(band.rememberedName ?? "Watch (wrist)")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
                     NavigationLink("Plan") { PlanEditView() }
                     NavigationLink("Runs & diagnostics") { WatchDiagnosticsView() }
                     if let m = workout.message {
@@ -208,6 +216,57 @@ struct WatchDiagnosticsView: View {
         .onAppear {
             runs = Sessions.store.all().count
             lines = DiagnosticsLog.shared.snapshot()
+        }
+    }
+}
+
+
+// MARK: - heart-rate sensor
+
+/// Choose the Polar armband (or any Bluetooth heart-rate sensor) for runs; the wrist fills any gap.
+struct SensorView: View {
+    @ObservedObject var band = HeartBand.shared
+    @State private var testing = false
+
+    var body: some View {
+        List {
+            Section {
+                if let name = band.rememberedName {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name).font(.headline)
+                        Text(band.state).font(.caption2).foregroundStyle(.secondary)
+                        if let b = band.bpm { Text("\(Int(b)) bpm").font(.title3.bold()).foregroundStyle(.red) }
+                    }
+                    Button(testing ? "Stop test" : "Test the link") {
+                        testing.toggle()
+                        if testing { band.connect() } else { band.disconnect() }
+                    }
+                    Button("Forget", role: .destructive) { testing = false; band.forget() }
+                } else {
+                    Text("Using the watch's own sensor. Add the armband for steadier readings while running: the upper arm moves less than the wrist.")
+                        .font(.caption2)
+                }
+            }
+            Section(band.scanning ? "Looking… (switch the band on)" : "Choose a sensor") {
+                Button(band.scanning ? "Stop" : "Find sensors") { band.scanning ? band.stopScan() : band.scan() }
+                ForEach(band.found) { f in
+                    Button { band.choose(f); testing = true } label: {
+                        VStack(alignment: .leading) {
+                            Text(f.name)
+                            Text("signal \(f.rssi) dBm").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section {
+                Text("Do not also pair the band in the watch's Settings → Bluetooth, and close Polar Flow and the web app on the iPhone during a run, so the watch has the band to itself.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Sensor")
+        .onDisappear {
+            band.stopScan()
+            if testing && !WorkoutManager.shared.running { band.disconnect() }
         }
     }
 }

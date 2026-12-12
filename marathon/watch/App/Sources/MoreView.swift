@@ -35,7 +35,7 @@ struct ProfileView: View {
 
     var body: some View {
         Form {
-            Section(footer: Text("Maximum heart rate from age (Tanaka): \(Int(p.hrMax)). Resting heart rate fills in from the watch's overnight readings.")) {
+            Section(footer: Text("Maximum heart rate from age (Tanaka): \(Int(p.hrMax)). " + Self.restingNote(p))) {
                 Stepper("Age \(Int(p.age))", value: $p.age, in: 14...90)
                 Stepper("Resting HR \(Int(p.restingHr))", value: $p.restingHr, in: 35...100)
             }
@@ -140,6 +140,16 @@ struct ReadinessHistoryView: View {
         }
         .navigationTitle("Readiness")
         .refreshable { await coach.refreshHealth() }
+    }
+}
+
+extension ProfileView {
+    static func restingNote(_ p: CoachProfile) -> String {
+        guard let at = p.restingFromHealthAt else {
+            return "Resting heart rate is taken from Health every two weeks (the median of 14 mornings) once the watch has a week of readings."
+        }
+        let next = at.addingTimeInterval(Double(CoachProfile.restingRefreshDays) * 86_400)
+        return "Resting heart rate from Health on \(at.formatted(date: .abbreviated, time: .omitted)) (median of 14 mornings); next update \(next.formatted(date: .abbreviated, time: .omitted))."
     }
 }
 

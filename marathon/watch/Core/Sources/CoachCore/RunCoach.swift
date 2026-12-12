@@ -79,7 +79,8 @@ public final class RunCoach {
     /// Pauses are the watch's: the coach only notes them (time while paused is not fed to it).
     public func note(_ t: Double, _ msg: String) { recorder.log(t, msg) }
 
-    public func tick(t: Double, hr: Double?, distanceM: Double?, altitudeM: Double? = nil) -> [Cue] {
+    public func tick(t: Double, hr: Double?, distanceM: Double?, altitudeM: Double? = nil,
+                     speedMps: Double? = nil, cadence: Double? = nil, powerW: Double? = nil) -> [Cue] {
         lastT = t
         var cues: [Cue] = []
         let reading = (hr ?? 0) > 0 ? hr : nil
@@ -134,7 +135,8 @@ public final class RunCoach {
         }
         recorder.ascentM = grade.ascentM
         recorder.descentM = grade.descentM
-        recorder.sample(t: t, hr: reading, distanceM: distanceM, grade: g, altitudeM: altitudeM)
+        recorder.sample(t: t, hr: reading, distanceM: distanceM, grade: g, altitudeM: altitudeM,
+                        speedMps: speedMps, cadence: cadence, powerW: powerW)
         return cues
     }
 

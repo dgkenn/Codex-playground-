@@ -14,6 +14,8 @@ public struct CoachProfile: Codable, Equatable, Sendable {
     public var warmupMin: Double = 5
     public var age: Double = 30
     public var restingHr: Double = 67
+    /// When resting heart rate was last taken from Health (every 14 days); nil while it is the typed-in value.
+    public var restingFromHealthAt: Date?
     public init() {}
 
     /// Tanaka's age-predicted maximum (the web app's hrMaxFor).
@@ -21,7 +23,7 @@ public struct CoachProfile: Codable, Equatable, Sendable {
     /// The web app's floor: 71% of the age-predicted maximum (run/walk rest_pct).
     public var suggestedFloorBpm: Double { (0.71 * hrMax).rounded() }
 
-    enum CodingKeys: String, CodingKey { case ceilingBaseBpm, ceilingSetAt, floorBpm, warmupMin, age, restingHr }
+    enum CodingKeys: String, CodingKey { case ceilingBaseBpm, ceilingSetAt, floorBpm, warmupMin, age, restingHr, restingFromHealthAt }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -31,6 +33,7 @@ public struct CoachProfile: Codable, Equatable, Sendable {
         warmupMin = try c.decodeIfPresent(Double.self, forKey: .warmupMin) ?? 5
         age = try c.decodeIfPresent(Double.self, forKey: .age) ?? 30
         restingHr = try c.decodeIfPresent(Double.self, forKey: .restingHr) ?? 67
+        restingFromHealthAt = try c.decodeIfPresent(Date.self, forKey: .restingFromHealthAt)
     }
 }
 
