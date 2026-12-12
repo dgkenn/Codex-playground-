@@ -31,6 +31,7 @@ the repo root) before changing anything.
 - Branch: develop on `claude/iphone-marathon-training-app-d2xxuc`.
 
 ## Shipped
+- 0.5.0 (24), 12 Dec 2026: Progress (Core `ProgressReport`: beats per mile, walk recovery, drift, pace, load ratio, zones, ladder step, HR coverage, streak, records, headlines) in Fitness / Volume / Records pages; import of the web app's export (`{exported_at, settings, sessions}`) and session lists, false starts dropped, profile taken; automatic backups in Documents/Backups (Files app), restore from More → Backup. `[shots-progress]` screenshots the Progress tab.
 - 0.4.0 (18), 11 Dec 2026: Ultra run face (edge-ring interval clock, countdown, zone-coloured HR, live pace); iPhone at web parity: Today, Plan, Runs + import, Progress, More (profile, niggles, readiness from Health, backup); Start on watch.
 - 0.3.0, 11 Dec 2026: coach on the phone, voice, hills, route, ratings, charts.
 - 0.2.0 (8), 11 Dec 2026: first TestFlight upload (iPhone app + embedded watch app, HealthKit entitlement on the watch).
