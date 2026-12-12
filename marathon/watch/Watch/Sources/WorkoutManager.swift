@@ -434,11 +434,28 @@ final class WorkoutManager: NSObject, ObservableObject {
     }
 
     /// Demo mode: start, skip the warm-up and run 90 s of block 1, so the screenshot shows a run.
+    /// CI screenshots: `--watch=<screen>` puts the demo where that screenshot needs it
+    /// (start, warmup, run, walk, turn, home, cooldown, controls, rating).
+    static var demoScreen: String {
+        ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--watch=") }.map { String($0.dropFirst(8)) } ?? "run"
+    }
+
     func startDemoRun() {
         Voice.shared.enabled = false
+        let screen = Self.demoScreen
+        guard screen != "start" else { return }
         start()
+        if screen == "warmup" { for _ in 0..<40 { tick() }; return }
         skipWarmup()
-        for _ in 0..<90 { tick() }
+        func until(_ done: () -> Bool) { var n = 0; while !done() && n < 8000 { tick(); n += 1 } }
+        switch screen {
+        case "walk": until { phase == .walk }; for _ in 0..<25 { tick() }
+        case "turn": until { (home?.turnInS ?? .infinity) < 100 }
+        case "home": until { home != nil && home?.turnInS == nil }; for _ in 0..<60 { tick() }
+        case "cooldown": until { phase == .cooldown }; for _ in 0..<20 { tick() }
+        case "rating": for _ in 0..<600 { tick() }; end()
+        default: for _ in 0..<90 { tick() }
+        }
     }
 
     /// Runs not yet handed to the iPhone (the watch was closed before the rating): send them now.

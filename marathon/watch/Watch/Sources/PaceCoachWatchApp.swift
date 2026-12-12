@@ -171,8 +171,10 @@ struct RatingView: View {
                     Text("At the walk calls, could you still talk?").font(.footnote)
                     HStack {
                         ForEach(TalkAnswer.allCases, id: \.self) { a in
-                            Button(Self.talkWord(a)) { talk = a }
-                                .tint(talk == a ? Theme.good : .gray)
+                            Button { talk = a } label: {
+                                Text(Self.talkWord(a)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            .tint(talk == a ? Theme.good : .gray)
                         }
                     }
                 }

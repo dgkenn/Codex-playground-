@@ -157,7 +157,9 @@ cmd_shots() {
     > "$OUT/shots/simulator-log.txt" 2>/dev/null || true
   tail -n 400 "$OUT/shots/simulator-log.txt" > "$OUT/shots/simulator-log-tail.txt" 2>/dev/null || true
   rm -f "$OUT/shots/simulator-log.txt"
-  if [ "${SHOTS_WATCH:-0}" = "1" ]; then
+  if [ "${SHOTS_WATCH:-0}" = "all" ]; then
+    watch_matrix
+  elif [ "${SHOTS_WATCH:-0}" = "1" ]; then
     local wudid; wudid="$(pick_sim watchOS)"
     local wapp; wapp="$(find "$DERIVED/Build/Products" -maxdepth 2 -path '*watchsimulator*' -name '*.app' | head -n 1)"
     if [ -n "$wudid" ] && [ -n "$wapp" ]; then
@@ -171,6 +173,49 @@ cmd_shots() {
     fi
   fi
   ls "$OUT/shots"
+}
+
+# Every Apple Watch screen size the newest watchOS simulator supports (40, 41, 42, 44, 45, 46, 49 mm…),
+# each screen of the app on each: watch-<size>mm-<screen>.jpg.
+watch_matrix() {
+  local wapp; wapp="$(find "$DERIVED/Build/Products" -maxdepth 2 -path '*watchsimulator*' -name '*.app' | head -n 1)"
+  [ -n "$wapp" ] || { echo "watch matrix skipped: no watch .app" >> "$OUT/shots/notes.txt"; return 0; }
+  local wbid; wbid="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$wapp/Info.plist")"
+  local plan="$OUT/shots/watch-sizes.txt"
+  xcrun simctl list runtimes -j | python3 -c '
+import json, re, sys
+rts = [r for r in json.load(sys.stdin)["runtimes"] if r.get("platform") == "watchOS" and r.get("isAvailable")]
+rts.sort(key=lambda r: [int(x) for x in r["version"].split(".") if x.isdigit()])
+if not rts: sys.exit(0)
+rt = rts[-1]
+by_size = {}
+for d in rt.get("supportedDeviceTypes", []):
+    m = re.search(r"(\d\d)mm", d["name"])
+    if m: by_size.setdefault(m.group(1), []).append(d)
+for size in sorted(by_size):
+    d = by_size[size][-1]   # the newest model of that size
+    print(size, rt["identifier"], d["identifier"], d["name"], sep="\t")
+' > "$plan"
+  echo "watch sizes:"; cat "$plan"
+  local screens="start warmup run walk turn home cooldown controls rating"
+  while IFS=$'\t' read -r size runtime dtype dname; do
+    [ -n "$size" ] || continue
+    local udid; udid="$(xcrun simctl create "ZT $size mm" "$dtype" "$runtime" 2>/dev/null)" || { echo "$size mm: create failed ($dname)" >> "$OUT/shots/notes.txt"; continue; }
+    xcrun simctl boot "$udid" >/dev/null 2>&1 || true
+    xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
+    if xcrun simctl install "$udid" "$wapp"; then
+      for scr in $screens; do
+        xcrun simctl terminate "$udid" "$wbid" >/dev/null 2>&1 || true
+        xcrun simctl launch "$udid" "$wbid" --demo "--watch=$scr" >/dev/null 2>&1 || true
+        sleep 5
+        shoot "$udid" "$OUT/shots/watch-${size}mm-${scr}.jpg"
+      done
+    else
+      echo "$size mm: install failed" >> "$OUT/shots/notes.txt"
+    fi
+    xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+    xcrun simctl delete "$udid" >/dev/null 2>&1 || true
+  done < "$plan"
 }
 
 cmd_verify_ipa() {

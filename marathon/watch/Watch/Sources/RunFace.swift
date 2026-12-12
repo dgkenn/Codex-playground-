@@ -14,11 +14,12 @@ import CoachCore
 struct RunView: View {
     @EnvironmentObject var workout: WorkoutManager
     @State private var confirmEnd = false
+    @State private var page = AppInfo.isDemo && WorkoutManager.demoScreen == "controls" ? 1 : 0
 
     var body: some View {
-        TabView {
-            RunFace()
-            controls
+        TabView(selection: $page) {
+            RunFace().tag(0)
+            controls.tag(1)
         }
         .tabViewStyle(.verticalPage)
     }
@@ -26,6 +27,7 @@ struct RunView: View {
     private var controls: some View {
         VStack(spacing: 8) {
             Text(AppInfo.fmtClock(workout.elapsed)).font(.system(size: 30, weight: .semibold, design: .rounded).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.6)
             Text(workout.plan.summary).font(.caption2).foregroundStyle(.secondary)
             if let src = workout.hrSource {
                 Label(src == .band ? "Heart rate: armband" : "Heart rate: wrist", systemImage: "heart.fill")
