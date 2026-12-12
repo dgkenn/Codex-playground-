@@ -88,15 +88,16 @@ enum RunShare {
         guard let snap = try? await MKMapSnapshotter(options: o).start() else { return nil }
         let stretches = RouteHeart.stretches(s)
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 3
+        let lines = stretches.map { RouteSnap.shared.coords(s, from: $0.from, to: $0.to) }
         return UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
             snap.image.draw(in: CGRect(origin: .zero, size: size))
             let g = ctx.cgContext
             g.setLineCap(.round); g.setLineJoin(.round)
             for pass in 0..<3 {
-                for st in stretches where st.to > st.from {
+                for (st, line) in zip(stretches, lines) where st.to > st.from && line.count >= 2 {
                     let path = UIBezierPath()
-                    path.move(to: snap.point(for: c[st.from]))
-                    for i in (st.from + 1)...st.to { path.addLine(to: snap.point(for: c[i])) }
+                    path.move(to: snap.point(for: line[0]))
+                    for p in line.dropFirst() { path.addLine(to: snap.point(for: p)) }
                     let col = UIColor(RunLook.color(st.zone))
                     g.addPath(path.cgPath)
                     switch pass {

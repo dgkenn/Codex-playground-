@@ -14,6 +14,7 @@ struct RunDetailView: View {
     @EnvironmentObject var coach: CoachStore
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var strava = StravaSync.shared
+    @ObservedObject private var snap = RouteSnap.shared
     let session: CompactSession
     /// Shown full screen straight after a run: a close button instead of back.
     var presented = false
@@ -60,7 +61,7 @@ struct RunDetailView: View {
     private var stretches: [Stretch] {
         let c = coords
         guard c.count == session.route.count else { return [] }
-        return RouteHeart.stretches(session).enumerated().map { k, s in Stretch(id: k, coords: Array(c[s.from...s.to]), zone: s.zone) }
+        return RouteHeart.stretches(session).enumerated().map { k, s in Stretch(id: k, coords: snap.coords(session, from: s.from, to: s.to), zone: s.zone) }
     }
 
     var body: some View {
@@ -103,8 +104,8 @@ struct RunDetailView: View {
             }
         }
         .sensoryFeedback(.success, trigger: presented && shareImage != nil)
-        .task { place = await RunLook.place(coords.first) }
-        .task(id: place) {
+        .task { snap.snapIfNeeded(session); place = await RunLook.place(coords.first) }
+        .task(id: "\(place ?? "")|\(snap.segments[session.startedAt] != nil)") {
             shareImage = await RunShare.image(session, summary: sum, place: place, miles: coach.miles)
             if ProcessInfo.processInfo.arguments.contains("--share"), shareImage != nil { sharing = true }
         }
