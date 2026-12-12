@@ -218,6 +218,74 @@ final class CoachStore: ObservableObject {
         book.setPosition(pos); save()
     }
 
+    func replaceSession(phase: String, week: Int, day: Int, with session: PlanSession?) {
+        guard var p = plan else { return }
+        p.replace(phase: phase, week: week, day: day, with: session)
+        storePlan(p)
+        DiagnosticsLog.shared.record("plan", "\(phase) w\(week) day \(day) → \(session?.displayName(miles: false) ?? "rest")")
+    }
+
+    /// Kilometres a week lately: the mean of the last two finished weeks (nil without runs).
+    var recentWeeklyKm: Double? {
+        let prof = book.state.profile
+        let weeks = ProgressReport(sessions: runs, restingHr: prof.restingHr, hrMax: prof.hrMax).weeks.dropLast().suffix(2)
+        guard !weeks.isEmpty, weeks.contains(where: { $0.runs > 0 }) else { return nil }
+        return weeks.reduce(0) { $0 + Double($1.distanceM) / 1000 } / Double(weeks.count)
+    }
+
+    /// Last week, if most of it did not happen.
+    var lastWeekReview: WeekReview? {
+        guard let p = plan, p.meta != nil else { return nil }
+        let abs = absoluteWeek(position.phase, position.week)
+        guard abs > 1 else { return nil }
+        var n = 0
+        for ph in p.phases {
+            if abs - 1 <= n + ph.weeks.count {
+                let wk = abs - 1 - n
+                let w = ph.weeks[wk - 1]
+                let done = (0..<7).filter { position.done.contains(PlanPosition.key(ph.phase, wk, $0)) }
+                // Runs recorded that week count as done even if not ticked.
+                let monday = p.weekStart(ph.phase, wk) ?? Date.distantPast
+                let ran = runs.compactMap { DateParse.iso($0.startedAt) }.filter { $0 >= monday && $0 < monday.addingTimeInterval(7 * 86_400) }
+                    .map { TrainingPlan.dayIndex($0) }
+                return PlanBuilder.review(planned: w, doneDays: Array(Set(done + ran)), skippedDays: [])
+            }
+            n += ph.weeks.count
+        }
+        return nil
+    }
+
+    /// Rebuild from this week on what was really run (after a week that did not happen).
+    func rebuildFromHere() {
+        guard let r = plan?.meta?.request else { return }
+        adopt(PlanBuilder.replan(r, from: Date(), recentWeeklyKm: recentWeeklyKm,
+                                 continuousMinutes: book.state.ladder.rung >= GoalEstimate.goalRung ? 30 : nil))
+    }
+
+    /// "Not feeling 100%": today adjusted for the reason (nil from the library means rest).
+    func adjustToday(_ reason: DayAdjustment) {
+        let d = TrainingPlan.dayIndex(Date())
+        guard let meta = plan?.meta, let lib = Workouts(meta: meta), let s = session(day: d) else { return }
+        replaceSession(phase: position.phase, week: position.week, day: d, with: lib.adjust(s, for: reason))
+    }
+
+    /// Holiday or travel: the week becomes a few short easy runs.
+    func holidayWeek(phase: String, week: Int) {
+        guard var p = plan, let meta = p.meta, let lib = Workouts(meta: meta), let ph = p.phase(phase), week <= ph.weeks.count else { return }
+        let w = ph.weeks[week - 1]
+        for s in w.sessions where s.isRun { p.replace(phase: phase, week: week, day: s.day, with: nil) }
+        for s in lib.holiday(w) { p.replace(phase: phase, week: week, day: s.day, with: s) }
+        storePlan(p)
+        DiagnosticsLog.shared.record("plan", "holiday week \(phase) w\(week)")
+    }
+
+    /// Today's gentler version when readiness says so.
+    var easierToday: (session: PlanSession, why: String)? {
+        guard let meta = plan?.meta, let lib = Workouts(meta: meta),
+              let s = session(day: TrainingPlan.dayIndex(Date())), !isDone(day: TrainingPlan.dayIndex(Date())) else { return nil }
+        return lib.easier(s, band: book.readiness().band)
+    }
+
     /// The plan's paces follow a new race or time-trial result from this week on.
     func updateFitness(_ race: RecentRace) -> String {
         guard let p = plan, p.meta != nil else { return "Build a plan first." }

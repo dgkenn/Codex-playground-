@@ -24,7 +24,17 @@ struct BuiltPlanView: View {
     @State private var sending = false
     @State private var message: String?
     @State private var showFitness = false
+    @State private var editing = false
+    @State private var picking: PickTarget?
     private let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+    struct PickTarget: Identifiable {
+        let phase: String
+        let week: Int
+        let day: Int
+        let current: PlanSession?
+        var id: String { "\(phase)|\(week)|\(day)" }
+    }
 
     private var here: (phase: String, week: Int, abs: Int) {
         let base = coach.absoluteWeek(coach.position.phase, coach.position.week)
@@ -45,6 +55,12 @@ struct BuiltPlanView: View {
                 let monday = plan.weekStart(h.phase, h.week) ?? Date()
                 Section { header(plan: plan, meta: meta) }
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                if offset == 0, let review = coach.lastWeekReview {
+                    Section {
+                        Label(review.text, systemImage: "heart.text.square").font(.subheadline)
+                        Button { coach.rebuildFromHere() } label: { Label("Rebuild from this week", systemImage: "arrow.triangle.2.circlepath") }
+                    }
+                }
                 Section {
                     HStack {
                         Button { offset -= 1 } label: { Image(systemName: "chevron.left") }.disabled(h.abs <= 1)
@@ -60,6 +76,10 @@ struct BuiltPlanView: View {
                     .buttonStyle(.borderless)
                     if let f = w.focus { Text(f).font(.subheadline) }
                     if offset != 0 { Button("Back to this week") { offset = 0 } }
+                    Button { coach.holidayWeek(phase: h.phase, week: h.week) } label: {
+                        Label("Holiday or travel: make this week light", systemImage: "airplane")
+                    }
+                    .font(.subheadline)
                 }
                 Section {
                     ForEach(w.sessions, id: \.day) { s in
@@ -70,14 +90,22 @@ struct BuiltPlanView: View {
                                        done: offset == 0 && coach.isDone(day: s.day), skipped: coach.isSkipped(phase: h.phase, week: h.week, day: s.day))
                         }
                         .contextMenu { sessionMenu(s, phase: h.phase, week: h.week) }
+                        .swipeActions(edge: .leading) {
+                            Button("Change") { picking = PickTarget(phase: h.phase, week: h.week, day: s.day, current: s) }.tint(Theme.coral)
+                        }
                         .swipeActions(edge: .trailing) {
                             Button(coach.isSkipped(phase: h.phase, week: h.week, day: s.day) ? "Unskip" : "Skip") {
                                 coach.toggleSkip(phase: h.phase, week: h.week, day: s.day)
                             }.tint(.gray)
                         }
                     }
+                    ForEach((0..<7).filter { d in !w.sessions.contains { $0.day == d } }, id: \.self) { d in
+                        Button { picking = PickTarget(phase: h.phase, week: h.week, day: d, current: nil) } label: {
+                            Label("Add something on \(days[d])", systemImage: "plus.circle").font(.subheadline)
+                        }
+                    }
                 } footer: {
-                    Text("Touch and hold a session to move it to another day; swipe to skip.")
+                    Text("Touch and hold to move or change a session; swipe right to change it, left to skip.")
                 }
                 if WatchWorkouts.supported {
                     Section {
@@ -97,6 +125,7 @@ struct BuiltPlanView: View {
                 }
                 if let paces = meta.paces { pacesSection(paces) }
                 Section {
+                    Button { editing = true } label: { Label("Edit plan: days, times, sessions, goal", systemImage: "slider.horizontal.3") }
                     Button { showFitness = true } label: { Label("Update fitness from a race or time trial", systemImage: "stopwatch") }
                     NavigationLink { PhasesView() } label: { Label("The whole plan", systemImage: "list.bullet.rectangle") }
                     NavigationLink { CoachView() } label: { Label("Run/walk ladder and limits", systemImage: "stairs") }
@@ -106,7 +135,18 @@ struct BuiltPlanView: View {
         }
         .dawnList()
         .navigationTitle("Plan")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { editing = true } label: { Label("Edit plan", systemImage: "slider.horizontal.3") }
+            }
+        }
         .sheet(isPresented: $showFitness) { FitnessResultSheet().environmentObject(coach) }
+        .sheet(isPresented: $editing) {
+            if let r = coach.plan?.meta?.request { PlanEditorView(request: r).environmentObject(coach) }
+        }
+        .sheet(item: $picking) { t in
+            SessionPicker(current: t.current, phase: t.phase, week: t.week, day: t.day).environmentObject(coach)
+        }
     }
 
     private func header(plan: TrainingPlan, meta: PlanMeta) -> some View {
@@ -127,13 +167,14 @@ struct BuiltPlanView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 22).fill(Theme.night))
         .overlay(alignment: .topTrailing) {
-            Image(systemName: "sunrise.fill").font(.system(size: 34)).foregroundStyle(Theme.sunrise).padding(18)
+            Image(systemName: "heart.fill").font(.system(size: 34)).foregroundStyle(Theme.sunrise).padding(18)
         }
         .padding(.horizontal, 16)
     }
 
     @ViewBuilder
     private func sessionMenu(_ s: PlanSession, phase: String, week: Int) -> some View {
+        Button("Change session…") { picking = PickTarget(phase: phase, week: week, day: s.day, current: s) }
         Menu("Move to…") {
             ForEach(0..<7, id: \.self) { d in
                 if d != s.day { Button(days[d]) { coach.moveSession(phase: phase, week: week, from: s.day, to: d) } }
@@ -208,6 +249,7 @@ struct WorkoutDetailView: View {
     let week: Int
     let date: Date
     @State private var message: String?
+    @State private var changing = false
 
     var body: some View {
         List {
@@ -261,6 +303,7 @@ struct WorkoutDetailView: View {
                 }
             }
             Section {
+                Button { changing = true } label: { Label("Change this session", systemImage: "arrow.left.arrow.right") }
                 Menu {
                     ForEach(0..<7, id: \.self) { d in
                         if d != session.day {
@@ -281,6 +324,9 @@ struct WorkoutDetailView: View {
         .dawnList()
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $changing) {
+            SessionPicker(current: session, phase: phase, week: week, day: session.day).environmentObject(coach)
+        }
     }
 
     private func metric(_ v: String, _ unit: String) -> some View {

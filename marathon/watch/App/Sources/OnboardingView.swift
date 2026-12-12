@@ -8,7 +8,7 @@ struct OnboardingView: View {
     @EnvironmentObject var coach: CoachStore
     @Environment(\.dismiss) private var dismiss
 
-    enum Step: Int, CaseIterable { case welcome, goal, date, level, week, style, review }
+    enum Step: Int, CaseIterable { case welcome, goal, date, level, week, style, tune, review }
     @State private var step: Step = .welcome
 
     @State private var goal: RaceGoal = .half
@@ -29,6 +29,8 @@ struct OnboardingView: View {
     @State private var ambition: PlanAmbition = .balanced
     @State private var age: Double = 30
     @State private var resting: Double = 67
+    @State private var options = PlanOptions()
+    @State private var allOptions = false
 
     private let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private var miles: Bool { coach.miles }
@@ -135,9 +137,10 @@ struct OnboardingView: View {
         case .welcome:
             VStack(alignment: .leading, spacing: 22) {
                 Spacer(minLength: 40)
-                Image(systemName: "sunrise.fill").font(.system(size: 64)).foregroundStyle(Theme.sunrise)
+                BeatingHeart(size: 72)
                 Text("Zone Two").font(Theme.display(48, .heavy))
-                Text("Run by heart. A plan built around you, that listens to your body every day, so you get fitter without getting hurt.")
+                Text("Run by heart.").font(Theme.display(26, .bold)).foregroundStyle(Theme.sunrise)
+                Text("A plan built around you, that listens to your body every day, so you get fitter without getting hurt.")
                     .font(.title3).foregroundStyle(Theme.sand.opacity(0.8))
                 VStack(alignment: .leading, spacing: 10) {
                     bullet("heart.fill", "Easy runs by heart rate: the zone where fitness is built")
@@ -242,6 +245,38 @@ struct OnboardingView: View {
                 Stepper("Resting heart rate \(Int(resting))", value: $resting, in: 35...100)
                 Text("Health updates resting heart rate every two weeks.").font(.footnote).foregroundStyle(Theme.sand.opacity(0.7))
             }
+        case .tune:
+            heading("Make it yours", "Optional. Everything here can change later in Plan → Edit plan.")
+            card {
+                Toggle("Walk breaks in every easy and long run", isOn: $options.walkBreaks)
+                Text("Run/walk the whole way: fewer injuries, often a faster finish. Not a fallback.").font(.footnote).foregroundStyle(Theme.sand.opacity(0.7))
+            }
+            card {
+                Text("Hard sessions a week").font(.headline)
+                Picker("Hard sessions", selection: Binding(get: { options.qualityPerWeek ?? -1 }, set: { options.qualityPerWeek = $0 < 0 ? nil : $0 })) {
+                    Text("Auto").tag(-1); Text("0").tag(0); Text("1").tag(1); Text("2").tag(2)
+                }
+                .pickerStyle(.segmented)
+            }
+            card {
+                Text("Leave out").font(.headline)
+                FlowChips(items: PlanOptions.avoidable.map { ($0.type, $0.label) }, selected: Set(options.avoid)) { t in
+                    if options.avoid.contains(t) { options.avoid.removeAll { $0 == t } } else { options.avoid.append(t) }
+                }
+            }
+            Button { allOptions = true } label: {
+                Label("All options: time limits per day, goal time, cross-training, Zone 2, rhythm", systemImage: "slider.horizontal.3")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .sheet(isPresented: $allOptions) {
+                NavigationStack {
+                    Form {
+                        PlanOptionsForm(options: $options, goal: goal, runDays: runDays.sorted(), longRunDay: longDay, zoneTwoTop: zones.zoneTwoTop)
+                    }
+                    .navigationTitle("All options")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { allOptions = false } } }
+                }
+            }
         case .review:
             review
         }
@@ -296,7 +331,8 @@ struct OnboardingView: View {
                            continuousMinutes: continuous,
                            recentRace: hasRace && raceSeconds > 0 ? RecentRace(distanceM: raceDistance, seconds: raceSeconds) : nil,
                            weeklyKm: weeklyKm > 0 ? weeklyKm : nil, runDays: runDays.sorted(), longRunDay: longDay,
-                           strengthDays: strengthDays.sorted(), style: style, ambition: ambition, age: age, restingHr: resting)
+                           strengthDays: strengthDays.sorted(), style: style, ambition: ambition, age: age, restingHr: resting,
+                           options: options)
     }
 
     private var preview: TrainingPlan { PlanBuilder.build(request) }
@@ -363,5 +399,30 @@ struct OnboardingView: View {
 
     private func distance(_ km: Double) -> String {
         miles ? String(format: "%.0f mi", km / 1.609344) : String(format: "%.0f km", km)
+    }
+}
+
+/// Wrapping chips for multi-select choices.
+struct FlowChips: View {
+    let items: [(String, String)]
+    let selected: Set<String>
+    let toggle: (String) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], alignment: .leading, spacing: 8) {
+            ForEach(items, id: \.0) { key, label in
+                Button { toggle(key) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: selected.contains(key) ? "xmark.circle.fill" : "circle")
+                        Text(label).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Capsule().fill(selected.contains(key) ? Theme.coral.opacity(0.25) : Theme.sand.opacity(0.08)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 }

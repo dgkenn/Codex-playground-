@@ -272,6 +272,24 @@ private struct VolumePage: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
         }
+        let series = r.fitnessSeries(days: 90)
+        if series.count >= 14, let last = series.last {
+            Section {
+                ChartHeader(title: "Fitness, fatigue and form", value: String(format: "%+.0f", last.form))
+                Chart {
+                    ForEach(series) { d in
+                        LineMark(x: .value("day", d.date, unit: .day), y: .value("load", d.fitness), series: .value("s", "Fitness"))
+                            .foregroundStyle(Theme.coral).interpolationMethod(.monotone)
+                        LineMark(x: .value("day", d.date, unit: .day), y: .value("load", d.fatigue), series: .value("s", "Fatigue"))
+                            .foregroundStyle(Theme.sky.opacity(0.8)).interpolationMethod(.monotone)
+                        AreaMark(x: .value("day", d.date, unit: .day), y: .value("form", d.form))
+                            .foregroundStyle((d.form >= 0 ? Color.green : Color.orange).opacity(0.18))
+                    }
+                }
+                .frame(height: 180)
+                caption("Coral: fitness (six weeks of load). Blue: fatigue (the last week). Shaded: form, the difference. Today you're \(ProgressReport.formWords(last.form)).")
+            }
+        }
         Section {
             ChartHeader(title: "Running per week")
             Chart(r.weeks) { w in

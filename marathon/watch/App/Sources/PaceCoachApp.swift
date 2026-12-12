@@ -41,7 +41,7 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack { TodayView() }
-                .tabItem { Label("Today", systemImage: "sun.max") }.tag("today")
+                .tabItem { Label("Today", systemImage: "heart") }.tag("today")
             NavigationStack { PlanView() }
                 .tabItem { Label("Plan", systemImage: "calendar") }.tag("plan")
             NavigationStack { RunsView() }

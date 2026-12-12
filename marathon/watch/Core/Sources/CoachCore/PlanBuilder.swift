@@ -735,7 +735,43 @@ public struct Workouts {
         }
     }
 
+    /// "Not feeling 100%": today's session, adjusted for the reason given. Nil means rest.
+    public func adjust(_ s: PlanSession, for reason: DayAdjustment) -> PlanSession? {
+        switch reason {
+        case .shortOnTime(let minutes): return fit(s, minutes: minutes)
+        case .tired: return easier(s, band: .suppressed)?.session ?? fit(s, minutes: max(20, (s.minutes ?? 40) * 0.7))
+        case .ill: return nil
+        case .hot:
+            // Heat raises heart rate at any pace: run by heart rate only, a little shorter, no hard pace targets.
+            var hot = s.isQuality ? easy(day: s.day, km: max(3, (s.km ?? 6) * 0.8)) : fit(s, minutes: max(20, (s.minutes ?? 40) * 0.85))
+            if var w = hot.workout {
+                for b in w.blocks.indices { for st in w.blocks[b].steps.indices where w.blocks[b].steps[st].kind != .recovery {
+                    w.blocks[b].steps[st].target = StepTarget(hrLow: nil, hrHigh: easyTop, effort: "by heart rate: let the pace go")
+                } }
+                w.purpose = "Hot day: heart rate rises at any pace, so run by heart rate only, a little shorter, and drink before you are thirsty."
+                hot.workout = w
+                hot.structure = w.purpose
+            }
+            hot.hrCeilingBpm = easyTop
+            return hot
+        }
+    }
+
+    /// Holiday or travel: keep the habit, drop the training load. Two or three short easy runs.
+    public func holiday(_ week: PlanWeek) -> [PlanSession] {
+        let runs = week.sessions.filter(\.isRun).sorted { $0.day < $1.day }
+        let keep = runs.enumerated().filter { $0.offset % 2 == 0 }.prefix(3).map(\.element)
+        return keep.map { easy(day: $0.day, km: max(3, 30 * 60 / p.easy)) }
+    }
+
     private func fmt(_ km: Double) -> String { km == km.rounded() ? String(Int(km)) : String(format: "%.1f", km) }
+}
+
+public enum DayAdjustment: Equatable, Sendable {
+    case shortOnTime(minutes: Double)
+    case tired
+    case ill
+    case hot
 }
 
 extension PlanSession {

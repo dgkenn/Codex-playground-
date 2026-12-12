@@ -1,6 +1,6 @@
-// Zone Two's look: "Dawn". A deep ink-blue night, a coral-to-gold sunrise for the one thing that
-// matters on a screen, soft sand for text on dark. Numbers in SF Rounded. Semantic colours (green,
-// amber, red) stay separate from the brand accent.
+// Zone Two's look: "Dawn", run by heart. A deep ink-blue night, a coral-to-gold sunrise heart for
+// the one thing that matters on a screen, soft sand for text on dark. Numbers in SF Rounded. Semantic
+// colours (green, amber, red) stay separate from the brand accent.
 
 import SwiftUI
 #if canImport(UIKit)
@@ -65,3 +65,24 @@ extension View {
     }
 }
 #endif
+
+/// The brand mark in motion: a sunrise heart that beats at a resting rhythm (still when the runner
+/// asks for less motion).
+struct BeatingHeart: View {
+    var size: CGFloat = 64
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var beat = false
+
+    var body: some View {
+        Image(systemName: "heart.fill")
+            .font(.system(size: size))
+            .foregroundStyle(Theme.sunrise)
+            .scaleEffect(beat ? 1.08 : 1)
+            .shadow(color: Theme.coral.opacity(beat ? 0.55 : 0.25), radius: beat ? 18 : 8)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { beat = true }
+            }
+            .accessibilityLabel("Zone Two")
+    }
+}

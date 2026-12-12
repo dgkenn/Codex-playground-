@@ -112,4 +112,20 @@ final class CustomizationTests: XCTestCase {
         XCTAssertGreaterThan(b.form, a.form, "fresher after the rest")
         XCTAssertGreaterThan(b.fitness, 0)
     }
+
+    func testNotFeeling100AndHoliday() throws {
+        let p = PlanBuilder.build(request(), calendar: cal)
+        let lib = try XCTUnwrap(Workouts(meta: p.meta!))
+        let week = p.phases[1].weeks[0]
+        let hard = try XCTUnwrap(week.sessions.first(where: \.isQuality))
+        XCTAssertLessThanOrEqual(lib.adjust(hard, for: .shortOnTime(minutes: 30))?.minutes ?? 99, 31)
+        XCTAssertEqual(lib.adjust(hard, for: .tired)?.type, "easy")
+        XCTAssertNil(lib.adjust(hard, for: .ill))
+        let hot = try XCTUnwrap(lib.adjust(hard, for: .hot))
+        XCTAssertNil(hot.workout?.blocks.first?.steps.first?.target?.paceFast, "no pace targets on a hot day")
+        XCTAssertNotNil(hot.workout?.blocks.first?.steps.first?.target?.hrHigh)
+        let h = lib.holiday(week)
+        XCTAssertTrue(h.allSatisfy { $0.type == "easy" })
+        XCTAssertLessThan(h.count, week.sessions.filter(\.isRun).count)
+    }
 }

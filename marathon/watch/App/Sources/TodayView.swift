@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var showNiggle = false
     @State private var startMessage: String?
     @State private var starting = false
+    @State private var adjusting = false
 
     private let dayLetters = ["M", "T", "W", "T", "F", "S", "S"]
     private var today: Int { TrainingPlan.dayIndex(Date()) }
@@ -22,6 +23,15 @@ struct TodayView: View {
                 hero
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            if let e = coach.easierToday, let pos = Optional(coach.position) {
+                Section {
+                    Label(e.why, systemImage: "heart.text.square.fill").font(.subheadline).foregroundStyle(Theme.coral)
+                    Button {
+                        coach.replaceSession(phase: pos.phase, week: pos.week, day: today, with: e.session.type == "rest" ? nil : e.session)
+                    } label: { Label("Swap to: \(e.session.displayName(miles: coach.miles))", systemImage: "arrow.down.heart") }
+                    Text("Or run it as planned: it's your call, and your body's.").font(.caption).foregroundStyle(.secondary)
+                } header: { Text("Listen to your heart") }
+            }
             Section {
                 weekStrip
                 if let s = coach.session(day: selected) {
@@ -31,6 +41,12 @@ struct TodayView: View {
                 }
             } header: {
                 Text(weekHeader)
+            }
+
+            if coach.hasBuiltPlan, let s = coach.session(day: today), s.isRun, !coach.isDone(day: today) {
+                Section {
+                    Button { adjusting = true } label: { Label("Not feeling 100%? Adjust today", systemImage: "heart.slash") }
+                }
             }
 
             Section("Morning") { readinessCard }
@@ -62,6 +78,15 @@ struct TodayView: View {
         .refreshable { await coach.refreshHealth() }
         .task { await coach.refreshHealth() }
         .sheet(isPresented: $showCheckIn) { CheckInSheet().environmentObject(coach) }
+        .confirmationDialog("Adjust today", isPresented: $adjusting, titleVisibility: .visible) {
+            Button("Short on time: 30 minutes") { coach.adjustToday(.shortOnTime(minutes: 30)) }
+            Button("Short on time: 45 minutes") { coach.adjustToday(.shortOnTime(minutes: 45)) }
+            Button("Tired or sore: go easier") { coach.adjustToday(.tired) }
+            Button("Hot or humid: run by heart rate") { coach.adjustToday(.hot) }
+            Button("Feeling ill: rest today", role: .destructive) { coach.adjustToday(.ill) }
+        } message: {
+            Text("The rest of the plan stays as it is. Below the neck and mild, an easy run is usually fine; a fever or chest symptoms mean rest.")
+        }
         .sheet(isPresented: $showNiggle) { NiggleSheet().environmentObject(coach) }
         .alert("Start on watch", isPresented: Binding(get: { startMessage != nil }, set: { if !$0 { startMessage = nil } })) {
             Button("OK", role: .cancel) {}
