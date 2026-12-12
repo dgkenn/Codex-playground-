@@ -218,7 +218,7 @@ enum DemoData {
             let run = coach.phase == .run
             hr = run ? min(160 - 6 * fitness, 128 + coach.phaseElapsed / (8 + 3 * fitness)) : max(112, hr - 0.4 - 0.2 * fitness)
             dist += run ? 2.1 + 0.4 * fitness : 1.5
-            let here = DemoRoute.at(dist * 1.1)
+            let here = DemoRoute.at(dist)
             coach.location(t: Double(s), lat: here.lat, lon: here.lon)
             _ = coach.tick(t: Double(s), hr: hr, distanceM: dist, altitudeM: 4 + 3 * sin(dist / 180),
                            cadence: run ? 160 + 10 * fitness : 112, powerW: run ? 205 + 20 * fitness : 95)
