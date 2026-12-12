@@ -147,6 +147,19 @@ final class CoachStore: ObservableObject {
         book.setPosition(p)
     }
 
+    /// Tick off the planned run on this day of the current week, whatever kind of run it was.
+    private func markRunDone(on date: Date) {
+        let cal = Calendar.current
+        let monday = cal.date(byAdding: .day, value: -TrainingPlan.dayIndex(Date()), to: cal.startOfDay(for: Date())) ?? Date()
+        guard date >= monday, date < monday.addingTimeInterval(7 * 86_400) else { return }
+        let d = TrainingPlan.dayIndex(date)
+        guard session(day: d)?.isRun == true, !isDone(day: d) else { return }
+        var p = position
+        p.done.append(PlanPosition.key(p.phase, p.week, d))
+        book.setPosition(p)
+        DiagnosticsLog.shared.record("plan", "day \(d) done by a run from Health")
+    }
+
     func setWeek(phase: String, week: Int) {
         var p = position
         p.phase = phase
@@ -446,20 +459,72 @@ final class CoachStore: ObservableObject {
     /// Running workouts other apps wrote to Health since the last look (90 days the first time).
     /// Returns a sentence when something came in, nil when nothing new.
     @discardableResult
-    func importFromHealth(all: Bool = false) async -> String? {
+    func importFromHealth(all: Bool = false, days: Int = 90) async -> String? {
         guard Health.shared.available else { return nil }
         let last = UserDefaults.standard.object(forKey: Self.importedUntilKey) as? Date
-        let since = all || last == nil ? Date().addingTimeInterval(-90 * 86_400) : last!.addingTimeInterval(-86_400)
+        let since = all || last == nil ? Date().addingTimeInterval(-Double(days) * 86_400) : last!.addingTimeInterval(-86_400)
         let existing = Sessions.store.all()
         let found = await Health.shared.externalRuns(since: since, skipping: existing)
         await MainActor.run {
             for s in found { _ = try? Sessions.store.save(s) }
             UserDefaults.standard.set(Date(), forKey: Self.importedUntilKey)
-            if !found.isEmpty { runs = Sessions.store.all(); autoBackup(force: true) }
+            // A run from any app on a planned run day this week ticks that day off.
+            for s in found { if let d = DateParse.iso(s.startedAt) { markRunDone(on: d) } }
+            if !found.isEmpty { runs = Sessions.store.all(); save(); autoBackup(force: true) }
         }
         if found.isEmpty { return all ? "No new runs from other apps in Health." : nil }
         let names = Set(found.map { $0.notes.replacingOccurrences(of: "Imported from Apple Health, recorded by ", with: "").dropLast() })
         return "Brought in \(found.count) run\(found.count == 1 ? "" : "s") from Health (\(names.sorted().joined(separator: ", ")))."
+    }
+
+    // MARK: - set-up from Apple Health
+
+    /// What set-up learned from Health: the runner's history read, and the profile it filled in.
+    struct HealthSetup {
+        var insight: HistoryInsight?
+        var imported: String?
+        var age: Double?
+        var sex: Sex?
+        var restingHr: Double?
+        var vo2max: Double?
+    }
+
+    /// One tap: ask for Health, bring in six months of runs from every app that writes there, read
+    /// age, sex, resting heart rate and VO2 max into the profile, and analyse the running. Runs then
+    /// feed progress, load, the heart-rate limits and summaries like any other; new ones keep coming
+    /// in automatically.
+    func setUpFromHealth() async -> HealthSetup {
+        var out = HealthSetup()
+        if AppInfo.isDemo {
+            // Screenshots: the demo runs stand in for a Health history.
+            try? await Task.sleep(for: .milliseconds(600))
+            return await MainActor.run {
+                HealthSetup(insight: HistoryAnalysis.analyze(runs, vo2max: 41.8), imported: nil, age: 30, sex: .male, restingHr: 58, vo2max: 41.8)
+            }
+        }
+        guard Health.shared.available, await Health.shared.requestAuthorization() else {
+            DiagnosticsLog.shared.record("setup", "Health not available or not allowed")
+            return out
+        }
+        out.imported = await importFromHealth(all: true, days: 180)
+        UserDefaults.standard.set(true, forKey: Self.autoImportKey)
+        let ch = Health.shared.characteristics()
+        out.age = ch.age; out.sex = ch.sex
+        out.restingHr = await Health.shared.latestRestingHr()
+        out.vo2max = await Health.shared.vo2Max(days: 180).last?.value
+        await MainActor.run {
+            var p = book.state.profile
+            if let a = out.age { p.age = a }
+            if let s = out.sex, p.sex == .unspecified { p.sex = s }
+            if let r = out.restingHr { p.restingHr = r.rounded() }
+            book.setProfile(p)
+            if let v = out.vo2max { vo2 = vo2.isEmpty ? [HealthPoint(date: Date(), value: v)] : vo2 }
+            save()
+            recomputeLimits()
+            out.insight = HistoryAnalysis.analyze(runs, vo2max: out.vo2max)
+        }
+        DiagnosticsLog.shared.record("setup", "from Health: \(out.insight?.runs ?? 0) runs, age \(out.age.map { "\(Int($0))" } ?? "-"), sex \(out.sex?.rawValue ?? "-"), resting \(out.restingHr.map { "\(Int($0))" } ?? "-"), VO2 \(out.vo2max.map { String(format: "%.1f", $0) } ?? "-"), goal \(out.insight?.suggestedGoal.rawValue ?? "-")")
+        return out
     }
 
     // MARK: - automatic backups

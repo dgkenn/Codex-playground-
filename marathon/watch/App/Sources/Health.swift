@@ -34,6 +34,9 @@ final class Health {
             HKQuantityType(.runningPower),
             HKQuantityType(.stepCount),
             HKSeriesType.workoutRoute(),
+            // Set-up: age and sex for the heart-rate limits, so nobody has to type them.
+            HKCharacteristicType(.dateOfBirth),
+            HKCharacteristicType(.biologicalSex),
         ]
         do {
             try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: read)
@@ -87,6 +90,27 @@ final class Health {
     /// Apple's cardio recovery: heart-rate drop one minute after a workout ends (bpm).
     func cardioRecovery(days: Int = 365) async -> [HealthPoint] {
         await points(HKQuantityType(.heartRateRecoveryOneMinute), unit: HKUnit.count().unitDivided(by: .minute()), days: days)
+    }
+
+    /// Age and sex from the Health profile (nil when not filled in or not shared).
+    func characteristics() -> (age: Double?, sex: Sex?) {
+        guard available else { return (nil, nil) }
+        var age: Double?
+        if let dob = try? store.dateOfBirthComponents(), let d = Calendar.current.date(from: dob) {
+            age = Double(Calendar.current.dateComponents([.year], from: d, to: Date()).year ?? 0)
+        }
+        var sex: Sex?
+        switch (try? store.biologicalSex())?.biologicalSex {
+        case .female: sex = .female
+        case .male: sex = .male
+        default: sex = nil
+        }
+        return (age.flatMap { $0 >= 10 && $0 <= 100 ? $0 : nil }, sex)
+    }
+
+    /// The latest resting heart rate Apple measured (last 30 days).
+    func latestRestingHr() async -> Double? {
+        await points(HKQuantityType(.restingHeartRate), unit: HKUnit.count().unitDivided(by: .minute()), days: 30).last?.value
     }
 
     private func points(_ type: HKQuantityType, unit: HKUnit, days: Int) async -> [HealthPoint] {

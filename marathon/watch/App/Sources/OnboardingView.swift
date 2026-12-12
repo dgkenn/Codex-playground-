@@ -8,7 +8,7 @@ struct OnboardingView: View {
     @EnvironmentObject var coach: CoachStore
     @Environment(\.dismiss) private var dismiss
 
-    enum Step: Int, CaseIterable { case welcome, goal, date, level, week, style, tune, review }
+    enum Step: Int, CaseIterable { case welcome, health, goal, date, level, week, style, tune, review }
     @State private var step: Step = .welcome
 
     @State private var goal: RaceGoal = .half
@@ -33,6 +33,9 @@ struct OnboardingView: View {
     @State private var sex: Sex = .unspecified
     @State private var heartMeds = false
     @State private var allOptions = false
+    /// What Apple Health told us (nil until connected, or when skipped).
+    @State private var setup: CoachStore.HealthSetup?
+    @State private var reading = false
 
     private let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private var miles: Bool { coach.miles }
@@ -55,6 +58,10 @@ struct OnboardingView: View {
         .onAppear {
             age = coach.book.state.profile.age
             resting = coach.book.state.profile.restingHr
+            if ProcessInfo.processInfo.arguments.contains("--setup-health") {
+                step = .health
+                Task { reading = true; let st = await coach.setUpFromHealth(); prefill(st); setup = st; reading = false }
+            }
         }
     }
 
@@ -83,7 +90,7 @@ struct OnboardingView: View {
                 }
                 else { withAnimation { step = Step(rawValue: step.rawValue + 1)! } }
             } label: {
-                Text(step == .welcome ? "Build my plan" : step == .review ? "Start my plan" : "Next")
+                Text(step == .welcome ? "Build my plan" : step == .review ? "Start my plan" : step == .health && setup == nil ? "Set up by hand" : "Next")
                     .font(Theme.display(17, .bold))
                     .foregroundStyle(Theme.inkDeep)
                     .padding(.horizontal, 28).padding(.vertical, 14)
@@ -98,6 +105,7 @@ struct OnboardingView: View {
     private var canContinue: Bool {
         switch step {
         case .week: return runDays.count >= 2 && runDays.contains(longDay)
+        case .health: return !reading
         default: return true
         }
     }
@@ -150,15 +158,24 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     bullet("heart.fill", "Easy runs by heart rate: the zone where fitness is built")
                     bullet("calendar", "A plan for your goal, your days, your level")
+                    bullet("arrow.down.heart.fill", "Starts from the runs you've already logged in Strava, Nike, Garmin or any app that saves to Apple Health")
                     bullet("applewatch", "Coached on your wrist, with any heart-rate band")
                     bullet("leaf.fill", "Adapts to sleep, soreness and niggles")
                 }
                 .padding(.top, 8)
             }
+        case .health:
+            healthStep
         case .goal:
             heading("What are you training for?", "Pick the goal; you can change it any time.")
             ForEach(RaceGoal.allCases, id: \.self) { g in
-                choice(g.label, goalBlurb(g), selected: goal == g) { goal = g }
+                let suggested = setup?.insight?.suggestedGoal == g
+                choice(g.label + (suggested ? "  ·  suggested" : ""),
+                       suggested ? goalBlurb(g) + "\n" + HistoryAnalysis.goalReason(setup!.insight!) : goalBlurb(g),
+                       selected: goal == g) {
+                    goal = g
+                    if setup?.insight != nil { raceDate = suggestedDate(g) }
+                }
             }
         case .date:
             heading("When?", goal == .startRunning ? "No race needed: the plan takes as long as your body does." : "A race date sets the taper. No date: the plan takes the time it needs.")
@@ -179,7 +196,8 @@ struct OnboardingView: View {
                 .pickerStyle(.segmented)
             }
         case .level:
-            heading("Where are you now?", "Honest beats ambitious: the plan meets you here.")
+            heading("Where are you now?", setup?.insight != nil ? "Filled in from your runs. Adjust anything that looks off."
+                                                                  : "Honest beats ambitious: the plan meets you here.")
             card {
                 Text(continuous < 1 ? "I can't run without stopping yet" : "I can run \(Int(continuous)) minutes without stopping")
                     .font(Theme.display(18, .semibold))
@@ -292,6 +310,85 @@ struct OnboardingView: View {
         }
     }
 
+    // MARK: - set-up from Apple Health
+
+    @ViewBuilder
+    private var healthStep: some View {
+        heading("Bring in your running", "Zone Two reads what your runs already say, so you only confirm instead of filling in a form.")
+        card {
+            bullet("figure.run", "Runs from Strava, Nike Run Club, Runna, Garmin, Apple Workout: any app that saves to Apple Health")
+            bullet("heart.fill", "Heart rate in those runs, resting heart rate and VO₂ max")
+            bullet("person.fill", "Age and sex from your Health profile, for your heart-rate limits")
+            Text("It stays on this iPhone. New runs keep coming in automatically.").font(.footnote).foregroundStyle(Theme.sand.opacity(0.7))
+        }
+        if let st = setup {
+            card {
+                if let h = st.insight, h.runs > 0 || h.vdot != nil {
+                    Label("Here's what we found", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(Theme.good)
+                    ForEach(h.lines, id: \.self) { Text($0).font(.subheadline) }
+                    Text("Suggested goal: \(h.suggestedGoal.label). Every answer ahead is filled in; change anything.")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.coral)
+                } else {
+                    Label("No runs in Health yet", systemImage: "info.circle").font(.headline)
+                    Text("A few quick questions instead. Once you run with Zone Two (or any app), the plan learns from it.")
+                        .font(.subheadline).foregroundStyle(Theme.sand.opacity(0.8))
+                }
+                let found = [st.age.map { "age \(Int($0))" }, st.sex.map { $0.label.lowercased() }, st.restingHr.map { "resting \(Int($0)) bpm" },
+                             st.vo2max.map { String(format: "VO₂ max %.1f", $0) }].compactMap { $0 }
+                if !found.isEmpty { Text("From your profile: " + found.joined(separator: " · ")).font(.footnote).foregroundStyle(Theme.sand.opacity(0.7)) }
+            }
+        } else {
+            Button {
+                reading = true
+                Task {
+                    let st = await coach.setUpFromHealth()
+                    prefill(st)
+                    setup = st
+                    reading = false
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    if reading { ProgressView().tint(Theme.inkDeep) } else { Image(systemName: "heart.text.square.fill") }
+                    Text(reading ? "Reading your runs…" : "Connect Apple Health")
+                }
+                .font(Theme.display(18, .bold)).foregroundStyle(Theme.inkDeep)
+                .frame(maxWidth: .infinity).padding(.vertical, 16)
+                .background(Capsule().fill(Theme.sunrise))
+            }
+            .buttonStyle(.plain)
+            .disabled(reading)
+        }
+    }
+
+    private func suggestedDate(_ g: RaceGoal) -> Date {
+        Calendar.current.date(byAdding: .weekOfYear, value: HistoryAnalysis.suggestedWeeks(goal: g, insight: setup?.insight), to: Date()) ?? raceDate
+    }
+
+    /// Every answer the runner's history and profile can give.
+    private func prefill(_ st: CoachStore.HealthSetup) {
+        if let a = st.age { age = a }
+        if let x = st.sex { sex = x }
+        if let r = st.restingHr { resting = r.rounded() }
+        guard let h = st.insight else { return }
+        goal = h.suggestedGoal
+        hasDate = goal != .startRunning
+        raceDate = Calendar.current.date(byAdding: .weekOfYear, value: HistoryAnalysis.suggestedWeeks(goal: goal, insight: h), to: Date()) ?? raceDate
+        continuous = min(90, h.continuousMinutes.rounded())
+        weeklyKm = min(80, h.weeklyKm.rounded())
+        if let v = h.vdot, let e = h.effort {
+            // As a time at the nearest standard distance the effort covered (the picker's choices).
+            let d: Double = e.distanceM < 8000 ? 5000 : e.distanceM < 16000 ? 10000 : e.distanceM < 30000 ? 21097.5 : 42195
+            let secs = Int(Daniels.raceSeconds(vdot: v, distanceM: d).rounded())
+            hasRace = true; raceDistance = d
+            raceH = secs / 3600; raceM = secs % 3600 / 60; raceS = secs % 60 / 5 * 5
+        }
+        if h.runDays.count >= 2 {
+            runDays = Set(h.runDays.prefix(6))
+            if let l = h.longRunDay, runDays.contains(l) { longDay = l } else if let last = runDays.sorted().last { longDay = last }
+            strengthDays = strengthDays.subtracting(runDays)
+        }
+    }
+
     private func bullet(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(Theme.coral).frame(width: 24)
@@ -332,14 +429,14 @@ struct OnboardingView: View {
         }
     }
 
-    private var maxHr: Double { HrLimits.hrMax(age: age, sex: sex, observed: nil).bpm }
+    private var maxHr: Double { HrLimits.hrMax(age: age, sex: sex, observed: setup?.insight?.observedMaxHr).bpm }
     private var zones: HrZones { HrZones(rest: resting, max: maxHr) }
 
     /// The personal ceiling these answers give before any run: easy runs stay under it.
     private var startingCeiling: Double {
         let vdot = hasRace && raceSeconds > 0 ? Daniels.vdot(distanceM: raceDistance, seconds: raceSeconds) : nil
         return HrLimits.estimate(age: age, sex: sex, restingHr: resting, heartMeds: heartMeds, vdot: vdot, continuousMinutes: continuous,
-                                 observedMax: nil, observations: []).ceiling
+                                 observedMax: setup?.insight?.observedMaxHr, observations: []).ceiling
     }
     private var raceSeconds: Double { Double(raceH * 3600 + raceM * 60 + raceS) }
 
@@ -360,6 +457,12 @@ struct OnboardingView: View {
         let p = preview
         let meta = p.meta!
         heading("Your plan", "\(p.totalWeeks) weeks · \(goal.label)" + (goal == .startRunning ? "" : " on \(meta.raceDate.formatted(date: .abbreviated, time: .omitted))"))
+        if let h = setup?.insight, h.runs > 0 {
+            card {
+                Label("Built from your running", systemImage: "arrow.down.heart.fill").font(.headline).foregroundStyle(Theme.coral)
+                ForEach(h.lines.prefix(3), id: \.self) { Text($0).font(.footnote).foregroundStyle(Theme.sand.opacity(0.8)) }
+            }
+        }
         card {
             HStack(spacing: 6) {
                 ForEach(p.phases, id: \.phase) { ph in
