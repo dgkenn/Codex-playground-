@@ -312,7 +312,9 @@ struct FitnessResultSheet: View {
     @EnvironmentObject var coach: CoachStore
     @Environment(\.dismiss) private var dismiss
     @State private var distance = 5000.0
-    @State private var h = 0, m = 28, s = 0
+    @State private var h = 0
+    @State private var m = 28
+    @State private var s = 0
     @State private var result: String?
 
     var body: some View {

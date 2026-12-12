@@ -18,7 +18,9 @@ struct OnboardingView: View {
     @State private var continuous: Double = 20
     @State private var hasRace = false
     @State private var raceDistance: Double = 5000
-    @State private var raceH = 0, raceM = 30, raceS = 0
+    @State private var raceH = 0
+    @State private var raceM = 30
+    @State private var raceS = 0
     @State private var weeklyKm: Double = 0
     @State private var runDays: Set<Int> = [1, 3, 6]
     @State private var longDay = 6
