@@ -105,7 +105,7 @@ struct HeartLimitsView: View {
                 Spacer()
                 BeatingHeart(size: 34)
             }
-            Text("Your aerobic threshold looks like \(Int(e.vt1.rounded())) ±\(Int(e.vt1Sd.rounded())) bpm. Maximum \(Int(e.hrMax)) (\(e.hrMaxSource)).")
+            Text("Your aerobic threshold looks like \(Int(e.vt1.rounded())) ±\(Int(e.vt1Sd.rounded())) bpm. Maximum \(Int(e.hrMax)), from \(e.hrMaxSource).")
                 .font(.subheadline).foregroundStyle(Theme.sand.opacity(0.85))
         }
         .padding(20)
