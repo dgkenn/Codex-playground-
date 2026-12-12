@@ -18,7 +18,7 @@ packages:
 settings:
   base:
     DEVELOPMENT_TEAM: ""
-    MARKETING_VERSION: "0.7.0"
+    MARKETING_VERSION: "0.8.0"
     CURRENT_PROJECT_VERSION: "1"   # CI overwrites this with the TestFlight run number
     # Swift 5 language mode: the HealthKit and WatchConnectivity delegates here predate strict
     # concurrency, and a no-Mac loop pays ten minutes per compile error.
@@ -39,7 +39,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: "Pace Coach"
+        CFBundleDisplayName: "Zone Two"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
@@ -49,8 +49,8 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSHealthShareUsageDescription: "Pace Coach reads your overnight HRV, resting heart rate and sleep to judge morning readiness, your cardio fitness, and runs other apps saved, so every run counts in your training load."
-        NSHealthUpdateUsageDescription: "Pace Coach opens runs on your watch, which saves them as workouts in Health."
+        NSHealthShareUsageDescription: "Zone Two reads your overnight HRV, resting heart rate and sleep to judge morning readiness, your cardio fitness, and runs other apps saved, so every run counts in your training load."
+        NSHealthUpdateUsageDescription: "Zone Two opens runs on your watch, which saves them as workouts in Health."
     entitlements:
       path: App/App.entitlements
       properties:
@@ -89,18 +89,18 @@ targets:
     info:
       path: Watch/Info.plist
       properties:
-        CFBundleDisplayName: "Pace Coach"
+        CFBundleDisplayName: "Zone Two"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.dgkenn.pacecoach
         WKRunsIndependentlyOfCompanionApp: true
         WKBackgroundModes: [workout-processing]
-        NSHealthShareUsageDescription: "Pace Coach reads your heart rate and distance during runs to decide when to run and when to walk."
-        NSHealthUpdateUsageDescription: "Pace Coach saves each run as a workout in Health."
-        NSLocationWhenInUseUsageDescription: "Pace Coach records your route during runs, to map them on the iPhone."
-        NSMotionUsageDescription: "Pace Coach reads the barometer to find hills and your step rate during runs."
-        NSBluetoothAlwaysUsageDescription: "Pace Coach reads heart rate from your Polar armband during runs."
+        NSHealthShareUsageDescription: "Zone Two reads your heart rate and distance during runs to decide when to run and when to walk."
+        NSHealthUpdateUsageDescription: "Zone Two saves each run as a workout in Health."
+        NSLocationWhenInUseUsageDescription: "Zone Two records your route during runs, to map them on the iPhone."
+        NSMotionUsageDescription: "Zone Two reads the barometer to find hills and your step rate during runs."
+        NSBluetoothAlwaysUsageDescription: "Zone Two reads heart rate from your Polar armband during runs."
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Watch/Watch.entitlements

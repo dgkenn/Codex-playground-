@@ -17,6 +17,7 @@ struct PaceCoachApp: App {
         DiagnosticsLog.shared.record("app", "launch \(AppInfo.versionString) args=[\(args)]")
         CrashDiagnostics.shared.start()
         Connectivity.shared.activate()
+        Theme.applyAppearance()
     }
 
     var body: some Scene {
@@ -30,9 +31,12 @@ struct PaceCoachApp: App {
 }
 
 struct ContentView: View {
+    @EnvironmentObject var coach: CoachStore
     /// `--tab=progress` (CI screenshots) opens on that tab.
     @State private var tab: String = ProcessInfo.processInfo.arguments
         .first { $0.hasPrefix("--tab=") }.map { String($0.dropFirst(6)) } ?? "today"
+    /// First launch with nothing here yet (or `--onboarding` for screenshots): build a plan.
+    @State private var onboarding = ProcessInfo.processInfo.arguments.contains("--onboarding")
 
     var body: some View {
         TabView(selection: $tab) {
@@ -46,6 +50,15 @@ struct ContentView: View {
                 .tabItem { Label("Progress", systemImage: "chart.xyaxis.line") }.tag("progress")
             NavigationStack { MoreView() }
                 .tabItem { Label("More", systemImage: "ellipsis.circle") }.tag("more")
+        }
+        .tint(Theme.coral)
+        .onAppear {
+            if !AppInfo.isDemo, !coach.hasBuiltPlan, coach.runs.isEmpty, !UserDefaults.standard.bool(forKey: "zonetwo.onboarded") {
+                onboarding = true
+            }
+        }
+        .fullScreenCover(isPresented: $onboarding, onDismiss: { UserDefaults.standard.set(true, forKey: "zonetwo.onboarded") }) {
+            OnboardingView().environmentObject(coach)
         }
     }
 }
@@ -71,6 +84,7 @@ struct RunsView: View {
                 for i in idx { coach.delete(coach.runs[i]) }
             }
         }
+        .dawnList()
         .navigationTitle("Runs")
         .refreshable { coach.reload() }
         .toolbar {
@@ -153,6 +167,12 @@ enum DemoData {
     static let sessions: [CompactSession] = (0..<10).map { i in
         make(daysAgo: Double(27 - i * 3), rung: 2 + i / 3, fitness: Double(i) / 9)
     }.reversed()
+
+    /// A half-marathon plan five weeks in, for screenshots.
+    static let plan: TrainingPlan = PlanBuilder.build(PlanRequest(
+        goal: .half, raceDate: Date().addingTimeInterval(9 * 7 * 86_400), startDate: Date().addingTimeInterval(-5 * 7 * 86_400),
+        continuousMinutes: 45, recentRace: RecentRace(distanceM: 10000, seconds: 55 * 60), weeklyKm: 20,
+        runDays: [1, 3, 5, 6], longRunDay: 6, strengthDays: [0, 3], age: 30, restingHr: 62))
 
     /// Apple's cardio fitness creeping up over two months.
     static let vo2: [HealthPoint] = (0..<9).map { (i: Int) -> HealthPoint in

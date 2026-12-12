@@ -16,7 +16,16 @@ final class CoachStore: ObservableObject {
     /// Apple's cardio fitness (VO2 max) and one-minute cardio recovery, read from Health.
     @Published private(set) var vo2: [HealthPoint] = []
     @Published private(set) var cardioRecovery: [HealthPoint] = []
-    let plan: TrainingPlan?
+    /// The runner's plan: one built in onboarding (stored), else the engine's bundled plan.
+    @Published private(set) var plan: TrainingPlan?
+
+    private let planURL: URL = {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("my-plan.json")
+    }()
+
+    /// Distances and paces in miles (default) or kilometres.
+    static let milesKey = "zonetwo.units.miles"
+    var miles: Bool { UserDefaults.standard.object(forKey: Self.milesKey) as? Bool ?? true }
 
     private let url: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -25,15 +34,22 @@ final class CoachStore: ObservableObject {
     }()
 
     init() {
-        plan = Bundle.main.url(forResource: "plan", withExtension: "json")
+        let bundled = Bundle.main.url(forResource: "plan", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }.flatMap { try? TrainingPlan.decode($0) }
         if AppInfo.isDemo {
+            plan = DemoData.plan
             book = DemoData.book
+            if let here = DemoData.plan.position(on: Date()) {
+                var pos = PlanPosition(); pos.phase = here.phase; pos.week = here.week
+                pos.done = (0..<TrainingPlan.dayIndex(Date())).map { PlanPosition.key(here.phase, here.week, $0) }
+                book.setPosition(pos)
+            }
             runs = DemoData.sessions
             vo2 = DemoData.vo2
             latest = book.state.records.last
             return
         }
+        plan = (try? Data(contentsOf: planURL)).flatMap { try? TrainingPlan.decode($0) } ?? bundled
         book = CoachBook.decoded(try? Data(contentsOf: url))
         latest = book.state.records.last(where: { $0.stepWhy != "imported" })
         powerModel = PowerGuide.fit(Sessions.store.all().filter(\.fromWatch))
@@ -56,6 +72,7 @@ final class CoachStore: ObservableObject {
     /// Read the runs on the phone and judge any watch run not yet judged, oldest first.
     func reload() {
         guard !AppInfo.isDemo else { return }
+        syncPositionToDate()
         runs = Sessions.store.all()
         var changed = false
         let before = outgoingPlan
@@ -138,6 +155,86 @@ final class CoachStore: ObservableObject {
         if let i = plan?.phases.firstIndex(where: { $0.phase == ph.phase }), let next = plan?.phases[safe: i + 1] {
             setWeek(phase: next.phase, week: 1)
         }
+    }
+
+    // MARK: - building and editing the plan
+
+    /// True for a plan built in the app (it has a start date, paces and a goal).
+    var hasBuiltPlan: Bool { plan?.meta != nil }
+
+    /// Start a new plan: stored, placed at today's week, the watch told.
+    func adopt(_ p: TrainingPlan) {
+        plan = p
+        try? p.encoded().write(to: planURL, options: .atomic)
+        var pos = PlanPosition()
+        if let here = p.position(on: Date()) { pos.phase = here.phase; pos.week = here.week }
+        book.setPosition(pos)
+        // A new runner starts the ladder where onboarding put them; a runner with history keeps theirs.
+        if let r = p.meta?.startRung, book.state.records.isEmpty { book.setRung(r) }
+        if let a = p.meta?.request {
+            var prof = book.state.profile
+            prof.age = a.age
+            prof.restingHr = a.restingHr
+            book.setProfile(prof)
+        }
+        DiagnosticsLog.shared.record("plan", "new plan: \(p.meta?.request.goal.label ?? "?"), \(p.totalWeeks) weeks")
+        save(); pushPlan(); autoBackup(force: true)
+        MorningBrief.reschedule(self)
+    }
+
+    private func storePlan(_ p: TrainingPlan) {
+        plan = p
+        if !AppInfo.isDemo { try? p.encoded().write(to: planURL, options: .atomic) }
+        MorningBrief.reschedule(self)
+    }
+
+    /// A dated plan follows the calendar: this week is the week today falls in.
+    func syncPositionToDate() {
+        guard let p = plan, let here = p.position(on: Date()) else { return }
+        if here.phase != position.phase || here.week != position.week {
+            var pos = position
+            pos.phase = here.phase; pos.week = here.week
+            book.setPosition(pos); save()
+        }
+    }
+
+    func moveSession(phase: String, week: Int, from: Int, to: Int) {
+        guard var p = plan else { return }
+        p.move(phase: phase, week: week, from: from, to: to)
+        storePlan(p)
+        DiagnosticsLog.shared.record("plan", "moved \(phase) w\(week) day \(from) → \(to)")
+    }
+
+    func isSkipped(phase: String, week: Int, day: Int) -> Bool {
+        position.skipped?.contains(PlanPosition.key(phase, week, day)) == true
+    }
+
+    func toggleSkip(phase: String, week: Int, day: Int) {
+        var pos = position
+        let k = PlanPosition.key(phase, week, day)
+        var list = pos.skipped ?? []
+        if let i = list.firstIndex(of: k) { list.remove(at: i) } else { list.append(k) }
+        pos.skipped = list
+        book.setPosition(pos); save()
+    }
+
+    /// The plan's paces follow a new race or time-trial result from this week on.
+    func updateFitness(_ race: RecentRace) -> String {
+        guard let p = plan, p.meta != nil else { return "Build a plan first." }
+        let vdot = Daniels.vdot(distanceM: race.distanceM, seconds: race.seconds)
+        let week = absoluteWeek(position.phase, position.week)
+        storePlan(PlanBuilder.recalibrate(p, vdot: vdot, fromWeek: week))
+        DiagnosticsLog.shared.record("plan", String(format: "paces recalibrated to VDOT %.1f from week %d", vdot, week))
+        return String(format: "Paces updated from this week on (fitness score %.1f).", vdot)
+    }
+
+    func absoluteWeek(_ phase: String, _ week: Int) -> Int {
+        var n = 0
+        for ph in plan?.phases ?? [] {
+            if ph.phase == phase { return n + week }
+            n += ph.weeks.count
+        }
+        return week
     }
 
     // MARK: - readiness and niggles
@@ -229,7 +326,7 @@ final class CoachStore: ObservableObject {
             DiagnosticsLog.shared.record("import", msg)
             return msg
         }
-        return "That is not a Pace Coach backup, a web-app backup, or a copied session."
+        return "That is not a Zone Two backup, a web-app backup, or a copied session."
     }
 
     // MARK: - runs from other apps (Apple Health)
@@ -258,7 +355,7 @@ final class CoachStore: ObservableObject {
 
     // MARK: - automatic backups
     //
-    // Documents/Backups, visible in the Files app (On My iPhone → Pace Coach): one file a day (the day's
+    // Documents/Backups, visible in the Files app (On My iPhone → Zone Two): one file a day (the day's
     // latest state), plus one before every import or restore. The newest 20 are kept.
 
     @Published private(set) var backups: [URL] = []

@@ -99,7 +99,7 @@ final class Health {
 
     // MARK: - runs from other apps
 
-    /// Running workouts in Health not written by Pace Coach and not already here, as sessions.
+    /// Running workouts in Health not written by Zone Two and not already here, as sessions.
     func externalRuns(since: Date, skipping existing: [CompactSession]) async -> [CompactSession] {
         guard available else { return [] }
         let pred = NSCompoundPredicate(andPredicateWithSubpredicates: [
@@ -204,7 +204,7 @@ final class Health {
         return (fromWatch.isEmpty ? all : fromWatch).filter { asleep.contains($0.value) }
     }
 
-    /// Open Pace Coach on the watch, ready to start (iOS starts the watch app with this workout).
+    /// Open Zone Two on the watch, ready to start (iOS starts the watch app with this workout).
     func startWatchApp() async -> String? {
         guard available else { return "Health is not available on this device." }
         let config = HKWorkoutConfiguration()

@@ -88,7 +88,7 @@ struct StartView: View {
                     } label: {
                         Text("Start").font(.title3.bold()).frame(maxWidth: .infinity)
                     }
-                    .tint(.green)
+                    .tint(Theme.coral)
                     Toggle("Spoken cues", isOn: $voiceOn)
                         .onChange(of: voiceOn) { Voice.shared.enabled = voiceOn }
                     NavigationLink { SensorView() } label: {
@@ -105,7 +105,7 @@ struct StartView: View {
                     }
                 }
             }
-            .navigationTitle("Pace Coach")
+            .navigationTitle("Zone Two")
         }
     }
 }

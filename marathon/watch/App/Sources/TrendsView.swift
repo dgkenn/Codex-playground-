@@ -43,6 +43,7 @@ struct TrendsView: View {
             case .records: RecordsPage(r: r)
             }
         }
+        .dawnList()
         .navigationTitle("Progress")
     }
 }

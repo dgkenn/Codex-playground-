@@ -22,9 +22,15 @@ struct MoreView: View {
                 NavigationLink { DiagnosticsView() } label: { Label("Diagnostics", systemImage: "stethoscope") }
             }
             Section {
+                Toggle("Distances in miles", isOn: Binding(get: { coach.miles }, set: {
+                    UserDefaults.standard.set($0, forKey: CoachStore.milesKey); coach.objectWillChange.send()
+                }))
+            }
+            Section {
                 LabeledContent("Version", value: AppInfo.versionString)
             }
         }
+        .dawnList()
         .navigationTitle("More")
     }
 }
@@ -196,7 +202,7 @@ struct BackupView: View {
             }
             if let m = message { Section { Text(m) } }
             Section(header: Text("Automatic backups"),
-                    footer: Text("Saved on this iPhone every day the app is used, after each run and before every import, newest 20 kept. Also in the Files app: On My iPhone → Pace Coach → Backups.")) {
+                    footer: Text("Saved on this iPhone every day the app is used, after each run and before every import, newest 20 kept. Also in the Files app: On My iPhone → Zone Two → Backups.")) {
                 if coach.backups.isEmpty { Text("None yet: the first is made when there is a run to keep.").foregroundStyle(.secondary) }
                 ForEach(coach.backups, id: \.self) { url in
                     HStack {

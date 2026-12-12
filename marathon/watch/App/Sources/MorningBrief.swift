@@ -89,7 +89,7 @@ struct MorningBriefSettings: View {
                             Task {
                                 let ok = await MorningBrief.enable(coach)
                                 await MainActor.run {
-                                    if !ok { on = false; note = "Notifications are off for Pace Coach: Settings → Notifications → Pace Coach." }
+                                    if !ok { on = false; note = "Notifications are off for Zone Two: Settings → Notifications → Zone Two." }
                                 }
                             }
                         } else {

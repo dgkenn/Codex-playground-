@@ -19,6 +19,10 @@ struct TodayView: View {
     var body: some View {
         List {
             Section {
+                hero
+            }
+            .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            Section {
                 weekStrip
                 if let s = coach.session(day: selected) {
                     sessionCard(s)
@@ -33,7 +37,12 @@ struct TodayView: View {
 
             Section("Next step") { lightCard }
 
-            Section("Goal: 5K without stopping") { goalCard }
+            if let meta = coach.plan?.meta {
+                Section("Goal: \(meta.request.goal.label)") { planGoalCard(meta) }
+            }
+            if coach.book.state.ladder.rung < GoalEstimate.goalRung || coach.plan?.meta == nil {
+                Section("Run/walk: 30 minutes without stopping") { goalCard }
+            }
 
             if let r = coach.latest {
                 Section("Last run") {
@@ -48,6 +57,7 @@ struct TodayView: View {
                 Text("Thirty seconds after a run beats a fortnight of guessing. A single point you can press on is a stop, however mild.")
             }
         }
+        .dawnList()
         .navigationTitle("Today")
         .refreshable { await coach.refreshHealth() }
         .task { await coach.refreshHealth() }
@@ -56,6 +66,84 @@ struct TodayView: View {
         .alert("Start on watch", isPresented: Binding(get: { startMessage != nil }, set: { if !$0 { startMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(startMessage ?? "") }
+    }
+
+    /// The day's headline: today's session on the sunrise, readiness beside it.
+    private var hero: some View {
+        let s = coach.session(day: today)
+        let r = coach.book.readiness()
+        let title: String = {
+            guard let s else { return "Rest day" }
+            if s.isRunWalk { return "Run-walk · \(coach.book.rung.label)" }
+            return s.workout?.name ?? s.title
+        }()
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
+                .font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(Theme.inkDeep.opacity(0.7))
+            Text(title).font(Theme.display(30, .heavy)).foregroundStyle(Theme.inkDeep)
+                .lineLimit(2).minimumScaleFactor(0.7)
+            HStack(spacing: 8) {
+                if let m = s?.minutes, s?.isRun == true { chip("\(Int(m)) min") }
+                if s?.isRunWalk == true { chip("cap \(Int(coach.book.ceilingBpm)) bpm") }
+                else if let c = s?.hrCeilingBpm { chip("Zone 2 · under \(Int(c))") }
+                if r.band != .unknown { chip("readiness \(r.score)") }
+            }
+            if let s, s.isRun, coach.isDone(day: today) == false {
+                if s.isRunWalk || s.workout == nil {
+                    Button {
+                        starting = true
+                        Task {
+                            let err = await coach.startOnWatch()
+                            starting = false
+                            startMessage = err ?? "Zone Two is opening on your watch with \(coach.outgoingPlan.summary). Tap Start there."
+                        }
+                    } label: {
+                        Label(starting ? "Opening on the watch…" : "Start on watch", systemImage: "applewatch.radiowaves.left.and.right")
+                            .font(Theme.display(17, .bold)).foregroundStyle(Theme.sand)
+                            .padding(.horizontal, 18).padding(.vertical, 12)
+                            .background(Capsule().fill(Theme.inkDeep))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(starting)
+                } else if let plan = coach.plan, let monday = plan.weekStart(coach.position.phase, coach.position.week) {
+                    NavigationLink {
+                        WorkoutDetailView(session: s, phase: coach.position.phase, week: coach.position.week,
+                                          date: Calendar.current.date(byAdding: .day, value: s.day, to: monday) ?? Date())
+                    } label: {
+                        Label("See the steps", systemImage: "list.number")
+                            .font(Theme.display(17, .bold)).foregroundStyle(Theme.sand)
+                            .padding(.horizontal, 18).padding(.vertical, 12)
+                            .background(Capsule().fill(Theme.inkDeep))
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else if coach.isDone(day: today) {
+                Label("Done. Nice work.", systemImage: "checkmark.seal.fill").font(Theme.display(17, .bold)).foregroundStyle(Theme.inkDeep)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 24).fill(s?.isRun == true ? AnyShapeStyle(Theme.sunrise) : AnyShapeStyle(Theme.sand)))
+        .padding(.horizontal, 16)
+    }
+
+    private func chip(_ t: String) -> some View {
+        Text(t).font(.caption.weight(.semibold)).foregroundStyle(Theme.inkDeep)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Capsule().fill(Theme.inkDeep.opacity(0.1)))
+    }
+
+    private func planGoalCard(_ meta: PlanMeta) -> some View {
+        let toGo = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: Calendar.current.startOfDay(for: meta.raceDate)).day ?? 0
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(max(0, toGo))").font(Theme.display(34, .heavy))
+                Text("days to \(meta.request.goal == .startRunning ? "the end of the plan" : "race day")").foregroundStyle(.secondary)
+            }
+            if let p = meta.paces, let d = meta.request.goal.distanceM, meta.request.recentRace != nil {
+                Text("Predicted today: \(TrainingPaces.clock(Daniels.raceSeconds(vdot: p.vdot, distanceM: d)))").font(.subheadline)
+            }
+        }
     }
 
     private var weekHeader: String {
@@ -112,7 +200,7 @@ struct TodayView: View {
                 Task {
                     let err = await coach.startOnWatch()
                     starting = false
-                    startMessage = err ?? "Pace Coach is opening on your watch with \(coach.book.plan.summary). Tap Start there."
+                    startMessage = err ?? "Zone Two is opening on your watch with \(coach.outgoingPlan.summary). Tap Start there."
                 }
             } label: {
                 Label(starting ? "Opening on the watch…" : "Start on watch", systemImage: "applewatch.radiowaves.left.and.right")
