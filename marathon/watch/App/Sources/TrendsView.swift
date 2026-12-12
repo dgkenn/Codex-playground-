@@ -44,12 +44,6 @@ struct TrendsView: View {
             }
         }
         .navigationTitle("Progress")
-        .onAppear {
-            // CI screenshots: show the second page in the second shot.
-            if AppInfo.isDemo, ProcessInfo.processInfo.arguments.contains("--tab=progress") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { page = .volume }
-            }
-        }
     }
 }
 
@@ -100,7 +94,7 @@ struct Tile: View {
                 .minimumScaleFactor(0.6).lineLimit(1)
             if let d = detail { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemGroupedBackground)))
     }
