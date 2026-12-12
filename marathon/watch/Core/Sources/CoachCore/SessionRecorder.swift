@@ -172,7 +172,7 @@ public final class SessionRecorder {
             startedAt: iso.string(from: startedAt),
             title: plan.title,
             mode: "intervals",
-            surface: "road",
+            surface: plan.treadmill == true ? "treadmill" : "road",
             notes: "Recorded by Zone Two on the \(device). " + Self.hrNote(hrBandPct),
             stats: st,
             stepS: Self.stepS,

@@ -32,6 +32,12 @@ struct TodayView: View {
                     Text("Or run it as planned: it's your call, and your body's.").font(.caption).foregroundStyle(Theme.muted)
                 } header: { Text("Listen to your heart") }
             }
+            if coach.heatAdvice != nil || !coach.missedThisWeek.isEmpty || coach.easeBackOffer != nil || !coach.shoes.wearing(runs: coach.runs).isEmpty {
+                Section {
+                    TodayHeatCard()
+                    MissedSessionsCard()
+                }
+            }
             Section {
                 weekStrip
                 if let s = coach.session(day: selected) {
@@ -79,7 +85,7 @@ struct TodayView: View {
         .dawnList()
         .navigationTitle("Today")
         .refreshable { await coach.refreshHealth() }
-        .task { await coach.refreshHealth() }
+        .task { await coach.refreshHealth(); await coach.refreshWeather() }
         .sheet(isPresented: $showCheckIn) { CheckInSheet().environmentObject(coach) }
         .confirmationDialog("Adjust today", isPresented: $adjusting, titleVisibility: .visible) {
             Button("Short on time: 30 minutes") { coach.adjustToday(.shortOnTime(minutes: 30)) }

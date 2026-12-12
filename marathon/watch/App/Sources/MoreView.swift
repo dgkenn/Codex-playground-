@@ -17,6 +17,8 @@ struct MoreView: View {
                 NavigationLink { HeartLimitsView() } label: { Label("Heart-rate limits", systemImage: "heart.circle") }
                 NavigationLink { ProfileView() } label: { Label("Profile", systemImage: "person.crop.circle") }
                 NavigationLink { NigglesView() } label: { Label("Niggles", systemImage: "bandage") }
+                NavigationLink { FuelSettingsView() } label: { Label("Fuelling", systemImage: "takeoutbag.and.cup.and.straw") }
+                NavigationLink { ShoesView() } label: { Label("Shoes", systemImage: "shoe.2") }
                 NavigationLink { ReadinessHistoryView() } label: { Label("Morning readiness", systemImage: "bed.double") }
             }
             Section {
@@ -25,6 +27,7 @@ struct MoreView: View {
                 NavigationLink { DataSyncView() } label: { Label("Sync for Claude", systemImage: "arrow.triangle.2.circlepath.icloud") }
                 NavigationLink { StravaView() } label: { Label("Strava", systemImage: "arrow.up.forward.app") }
                 NavigationLink { GarminView() } label: { Label("Garmin", systemImage: "applewatch.side.right") }
+                ShareLink(item: AllRunsExport.file(coach.runs)) { Label("Export all runs (CSV)", systemImage: "tablecells") }
                 NavigationLink { DiagnosticsView() } label: { Label("Diagnostics", systemImage: "stethoscope") }
             }
             Section {

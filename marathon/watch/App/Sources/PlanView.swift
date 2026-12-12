@@ -26,6 +26,7 @@ struct BuiltPlanView: View {
     @State private var showFitness = false
     @State private var editing = false
     @State private var picking: PickTarget?
+    @State private var unavailable = false
     private let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
     struct PickTarget: Identifiable {
@@ -80,6 +81,10 @@ struct BuiltPlanView: View {
                         Label("Holiday or travel: make this week light", systemImage: "airplane")
                     }
                     .font(.subheadline)
+                    if offset == 0 {
+                        Button { unavailable = true } label: { Label("Can't run some days this week?", systemImage: "calendar.badge.minus") }
+                            .font(.subheadline)
+                    }
                 }
                 Section {
                     ForEach(w.sessions, id: \.day) { s in
@@ -107,6 +112,7 @@ struct BuiltPlanView: View {
                 } footer: {
                     Text("Touch and hold to move or change a session; swipe right to change it, left to skip.")
                 }
+                PlanShapeSection()
                 if WatchWorkouts.supported {
                     Section {
                         Button {
@@ -144,6 +150,7 @@ struct BuiltPlanView: View {
         .sheet(isPresented: $editing) {
             if let r = coach.plan?.meta?.request { PlanEditorView(request: r).environmentObject(coach) }
         }
+        .sheet(isPresented: $unavailable) { UnavailableDaysSheet().environmentObject(coach) }
         .sheet(item: $picking) { t in
             SessionPicker(current: t.current, phase: t.phase, week: t.week, day: t.day).environmentObject(coach)
         }

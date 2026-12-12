@@ -17,6 +17,12 @@ public struct RunPlan: Codable, Equatable, Sendable {
     public var warmupMin: Double
     /// Running power (W) that settles at the ceiling, learned from past runs (PowerGuide); nil until known.
     public var ceilingWatts: Double? = nil
+    /// Fuelling reminders (FuelSettings): every `fuelEveryMin` from `fuelStartMin`, `fuelGrams` a serving.
+    public var fuelEveryMin: Double? = nil
+    public var fuelStartMin: Double? = nil
+    public var fuelGrams: Int? = nil
+    /// Indoors on a treadmill: no GPS, distance from the watch's motion sensors.
+    public var treadmill: Bool? = nil
 
     public static let standard = RunPlan(ceilingBpm: 165, floorBpm: 133, runMin: 4, reps: 5, walkMin: 2, warmupMin: 5)
 

@@ -53,6 +53,14 @@ final class WorkoutManager: NSObject, ObservableObject {
     @Published var cadenceSpm: Double?
     /// Out-and-back: how far the rest reaches, when to turn, how long home is.
     @Published var home: HomeGuide.Status?
+    /// This run is on a treadmill (set at start from `treadmill`).
+    private(set) var indoor = false
+    static let treadmillKey = "zonetwo.treadmill"
+    /// Indoors on a treadmill: no GPS, no turn-for-home, distance from the watch's motion sensors.
+    static var treadmill: Bool {
+        get { UserDefaults.standard.bool(forKey: treadmillKey) }
+        set { UserDefaults.standard.set(newValue, forKey: treadmillKey) }
+    }
     static let outAndBackKey = "zonetwo.outAndBack"
     static var outAndBack: Bool {
         get { UserDefaults.standard.object(forKey: outAndBackKey) as? Bool ?? true }
@@ -115,9 +123,11 @@ final class WorkoutManager: NSObject, ObservableObject {
 
     func start() {
         let now = Date()
-        let p = plan
+        var p = plan
+        indoor = Self.treadmill
+        if indoor { p.treadmill = true }
         coach = RunCoach(plan: p, startedAt: now, lagS: Self.sensorDelayS)
-        if Self.outAndBack { coach?.homeGuide = HomeGuide() }
+        if Self.outAndBack && !indoor { coach?.homeGuide = HomeGuide() }
         home = nil
         startDate = now
         pausedAt = nil
@@ -153,7 +163,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         if !AppInfo.isDemo {
             let config = HKWorkoutConfiguration()
             config.activityType = .running
-            config.locationType = .outdoor
+            config.locationType = indoor ? .indoor : .outdoor
             do {
                 let s = try HKWorkoutSession(healthStore: store, configuration: config)
                 let b = s.associatedWorkoutBuilder()
@@ -166,7 +176,7 @@ final class WorkoutManager: NSObject, ObservableObject {
                 b.delegate = self
                 session = s
                 builder = b
-                routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
+                routeBuilder = indoor ? nil : HKWorkoutRouteBuilder(healthStore: store, device: nil)
                 s.startActivity(with: now)
                 b.beginCollection(withStart: now) { ok, error in
                     DiagnosticsLog.shared.record("health", "collection ok=\(ok) \(error?.localizedDescription ?? "")")
@@ -196,7 +206,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         } else {
             DiagnosticsLog.shared.record("altimeter", "not available")
         }
-        location.startUpdatingLocation()
+        if !indoor { location.startUpdatingLocation() }
         DiagnosticsLog.shared.record("gps", "started, authorization \(location.authorizationStatus.rawValue)")
         if CMPedometer.isCadenceAvailable() {
             pedometer.startUpdates(from: Date()) { [weak self] data, _ in
@@ -427,6 +437,9 @@ final class WorkoutManager: NSObject, ObservableObject {
         case .downhill:
             banner = "Downhill — short, quick steps"
             device.play(.directionDown)
+        case let .fuel(n, grams):
+            banner = "Fuel — gel \(n)" + (grams.map { " (\($0) g)" } ?? "")
+            Self.buzz(2, .success)
         }
         Voice.shared.say(cue.spoken)
         DiagnosticsLog.shared.record("cue", cue.spoken)

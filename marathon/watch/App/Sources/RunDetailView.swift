@@ -81,9 +81,11 @@ struct RunDetailView: View {
                     }
                     paceCard
                     blocksCard
+                    TreadmillCalibration(session: session)
                     stravaRow
                     decisionCard
                     logCard
+                    RunExportMenu(session: session)
                     claudeCard
                 }
                 .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 40)
@@ -199,6 +201,7 @@ struct RunDetailView: View {
                     .foregroundStyle(Theme.ink)
                 if let place { Label(place, systemImage: "mappin.and.ellipse").foregroundStyle(Theme.muted) }
                 legend
+                RunShoes(session: session).padding(.top, 2)
             }
             .font(.subheadline.weight(.medium))
             if let sum {

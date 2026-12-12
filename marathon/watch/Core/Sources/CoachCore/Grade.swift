@@ -106,6 +106,8 @@ extension Cue {
             return "Uphill. Shorter steps, and let the pace go."
         case .downhill:
             return "Downhill. Short, quick steps."
+        case let .fuel(n, _):
+            return n == 1 ? "Time to fuel. First gel." : "Time to fuel. Gel \(n)."
         }
     }
 }

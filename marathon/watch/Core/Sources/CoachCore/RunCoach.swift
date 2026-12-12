@@ -24,6 +24,8 @@ public enum Cue: Equatable, Sendable {
     /// A climb or a descent starts while running (once each; see HillCues).
     case uphill
     case downhill
+    /// Time to eat: serving `n` (FuelWatch).
+    case fuel(n: Int, grams: Int?)
 }
 
 public final class RunCoach {
@@ -39,6 +41,7 @@ public final class RunCoach {
     private let hills = HillCues()
     private var easedThisBlock = false
     private var powerWatch: PowerWatch?
+    private var fuelWatch: FuelWatch?
     /// Out-and-back guidance, when the runner asked for it.
     public var homeGuide: HomeGuide?
     public private(set) var home: HomeGuide.Status?
@@ -51,6 +54,7 @@ public final class RunCoach {
     public init(plan: RunPlan, startedAt: Date, lagS: Double = 10, device: String = "Apple Watch") {
         self.plan = plan
         powerWatch = plan.ceilingWatts.map { PowerWatch(ceilingWatts: $0) }
+        if let every = plan.fuelEveryMin { fuelWatch = FuelWatch(everyMin: every, startMin: plan.fuelStartMin ?? 40) }
         blocks = plan.makeBlocks(lagS: lagS)
         recorder = SessionRecorder(startedAt: startedAt, plan: plan, device: device)
         recorder.log(0, "heart rate calls the blocks — each ends at \(Int(plan.ceilingBpm)) bpm or "
@@ -160,6 +164,12 @@ public final class RunCoach {
                 recorder.log(t, String(format: "“%@” out %.2f km; the rest reaches %.2f km", c.spoken, r.status.out / 1000, r.status.reach / 1000))
                 cues.append(c)
             }
+        }
+
+        if var f = fuelWatch, blocks.phase != .cooldown, blocks.phase != .done, let n = f.update(t: t) {
+            fuelWatch = f
+            recorder.log(t, "“Fuel.” serving \(n)\(plan.fuelGrams.map { ", \($0) g" } ?? "")")
+            cues.append(.fuel(n: n, grams: plan.fuelGrams))
         }
 
         if let a = altitudeM, let d = distanceM { grade.add(distanceM: d, altitudeM: a) }

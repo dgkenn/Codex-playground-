@@ -66,6 +66,7 @@ struct StartView: View {
     @EnvironmentObject var sync: Connectivity
     @State private var voiceOn = Voice.shared.enabled
     @State private var outAndBack = WorkoutManager.outAndBack
+    @State private var treadmill = WorkoutManager.treadmill
     @ObservedObject private var band = HeartBand.shared
 
     private var stepText: String {
@@ -91,6 +92,13 @@ struct StartView: View {
                     }
                     .tint(Theme.coral)
                     Toggle("Spoken cues", isOn: $voiceOn)
+                    Toggle(isOn: $treadmill) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Treadmill")
+                            Text("Indoors: no GPS, distance from your stride").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: treadmill) { WorkoutManager.treadmill = treadmill }
                     Toggle(isOn: $outAndBack) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Out and back")

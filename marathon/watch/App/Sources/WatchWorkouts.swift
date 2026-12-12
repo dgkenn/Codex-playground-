@@ -49,7 +49,9 @@ enum WatchWorkouts {
 
     /// Put a session on the watch for its day, at 6 am.
     static func schedule(_ s: PlanSession, on day: Date) async -> Bool {
-        guard let w = s.workout, !s.isRunWalk else { return false }
+        guard let raw = s.workout, !s.isRunWalk else { return false }
+        // Long steady runs get a step per gel when fuelling reminders are on (the step change is the reminder).
+        let w = raw.fuelled(CoachStore.shared.fuel, paceSecKm: CoachStore.shared.plan?.meta?.paces?.easy ?? 360)
         var comps = Calendar.current.dateComponents([.year, .month, .day], from: day)
         comps.hour = 6
         await WorkoutScheduler.shared.schedule(WorkoutPlan(.custom(custom(w))), at: comps)

@@ -18,6 +18,13 @@ final class CoachStore: ObservableObject {
     @Published private(set) var cardioRecovery: [HealthPoint] = []
     /// The runner's plan: one built in onboarding (stored), else the engine's bundled plan.
     @Published private(set) var plan: TrainingPlan?
+    /// Fuelling reminders (More → Fuelling), carried to the watch in the plan.
+    @Published var fuel: FuelSettings = CoachStore.loadFuel() { didSet { saveFuel(); pushPlan() } }
+    /// Shoes and the pairs each run wore (More → Shoes).
+    @Published var shoes: ShoeBook = CoachStore.loadShoes() { didSet { saveShoes() } }
+    /// Heat and humidity now, and the coolest time today (Open-Meteo, where the runner last ran).
+    @Published var heatAdvice: String?
+    var weatherFetchedAt: Date?
 
     private let planURL: URL = {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("my-plan.json")
@@ -70,7 +77,7 @@ final class CoachStore: ObservableObject {
     var outgoingPlan: RunPlan {
         var p = book.plan
         p.ceilingWatts = PowerGuide.ceilingWatts(powerModel, ceilingBpm: p.ceilingBpm)
-        return p
+        return fuel.apply(to: p, expectedMinutes: p.expectedMinutes)
     }
 
     /// Read the runs on the phone and judge any watch run not yet judged, oldest first.
@@ -89,6 +96,8 @@ final class CoachStore: ObservableObject {
             }
         }
         if changed { save(); autoBackup(force: true) }
+        applyTreadmillFactor()
+        assignShoes()
         recomputeLimits(pushIfChanged: false)
         if changed { powerModel = PowerGuide.fit(runs.filter(\.fromWatch)) }
         if outgoingPlan != before || Connectivity.shared.plan != outgoingPlan { pushPlan() }
@@ -203,7 +212,7 @@ final class CoachStore: ObservableObject {
         MorningBrief.reschedule(self)
     }
 
-    private func storePlan(_ p: TrainingPlan) {
+    func storePlan(_ p: TrainingPlan) {
         plan = p
         if !AppInfo.isDemo { try? p.encoded().write(to: planURL, options: .atomic) }
         MorningBrief.reschedule(self)
@@ -585,13 +594,13 @@ final class CoachStore: ObservableObject {
         return await Health.shared.startWatchApp()
     }
 
-    private func pushPlan() {
+    func pushPlan() {
         guard !AppInfo.isDemo else { return }
         Connectivity.shared.setPlan(outgoingPlan)
         objectWillChange.send()
     }
 
-    private func save() {
+    func save() {
         guard !AppInfo.isDemo else { objectWillChange.send(); return }
         do { try book.encoded().write(to: url, options: .atomic) } catch {
             DiagnosticsLog.shared.record("coach", "save failed: \(error.localizedDescription)")
