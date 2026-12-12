@@ -24,6 +24,7 @@ struct MoreView: View {
                 NavigationLink { BackupView() } label: { Label("Backup, restore and import", systemImage: "externaldrive") }
                 NavigationLink { DataSyncView() } label: { Label("Sync for Claude", systemImage: "arrow.triangle.2.circlepath.icloud") }
                 NavigationLink { StravaView() } label: { Label("Strava", systemImage: "arrow.up.forward.app") }
+                NavigationLink { GarminView() } label: { Label("Garmin", systemImage: "applewatch.side.right") }
                 NavigationLink { DiagnosticsView() } label: { Label("Diagnostics", systemImage: "stethoscope") }
             }
             Section {

@@ -69,7 +69,8 @@ jobs:
     name: apple (macOS build/test)
     if: ${{ !contains(github.event.head_commit.message, '[skip mac]') }}
     runs-on: macos-26
-    timeout-minutes: 45
+    # Every watch size, every screen ([shots-watch-all]) takes ~45 min on its own.
+    timeout-minutes: ${{ contains(github.event.head_commit.message, '[shots-watch-all]') && 95 || 45 }}
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen

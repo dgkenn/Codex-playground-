@@ -1,0 +1,23 @@
+<settings>
+    <setting propertyKey="@Properties.ceilingBpm" title="@Strings.CeilingTitle">
+        <settingConfig type="numeric" min="100" max="200"/>
+    </setting>
+    <setting propertyKey="@Properties.floorBpm" title="@Strings.FloorTitle">
+        <settingConfig type="numeric" min="80" max="190"/>
+    </setting>
+    <setting propertyKey="@Properties.runMin" title="@Strings.RunMinTitle">
+        <settingConfig type="numeric" min="0.5" max="40"/>
+    </setting>
+    <setting propertyKey="@Properties.reps" title="@Strings.RepsTitle">
+        <settingConfig type="numeric" min="1" max="20"/>
+    </setting>
+    <setting propertyKey="@Properties.walkMin" title="@Strings.WalkMinTitle">
+        <settingConfig type="numeric" min="0.5" max="10"/>
+    </setting>
+    <setting propertyKey="@Properties.warmupMin" title="@Strings.WarmupMinTitle">
+        <settingConfig type="numeric" min="0" max="15"/>
+    </setting>
+    <setting propertyKey="@Properties.lagS" title="@Strings.LagTitle">
+        <settingConfig type="numeric" min="0" max="20"/>
+    </setting>
+</settings>

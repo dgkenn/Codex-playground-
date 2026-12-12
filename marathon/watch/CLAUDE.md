@@ -44,6 +44,13 @@ the repo root) before changing anything.
 - Pre-flight before pushing UI: grep for stray `cornerRadius: <number>`, system hues and `.secondary` in App/Sources.
 - The Appllama research MCP (mcp.appllama.io) needs the athlete's Appllama account; not connected so far.
 
+## Garmin
+- Runs: Garmin Connect → Apple Health → `HealthImport` (More → Garmin explains the toggle; `GarminView`).
+- Watch app: `marathon/garmin` (Connect IQ, Monkey C; `Blocks.mc` ports `HrBlocks.swift`, keep in step), built by
+  `.github/workflows/garmin.yml` with the SDK manager CLI; needs secrets `GARMIN_USERNAME`/`GARMIN_PASSWORD` (device
+  files need a login; the public SDK zip has none), optional `GARMIN_DEVELOPER_KEY`. Plan set in Garmin Connect app
+  settings for now; next: Connect IQ mobile SDK on iOS for plan → watch and runs → phone.
+
 ## Strava
 - `StravaSync` (More → Strava): the athlete's own Strava API app (client ID + secret in the Keychain, callback
   domain `localhost`, redirect `zonetwo://localhost`), OAuth in `webAuthenticationSession`, tokens refreshed,

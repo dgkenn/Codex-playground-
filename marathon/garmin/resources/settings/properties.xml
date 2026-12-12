@@ -1,0 +1,10 @@
+<!-- Defaults are step 4 of the ladder; the Zone Two iPhone app shows the values to set here. -->
+<properties>
+    <property id="ceilingBpm" type="number">165</property>
+    <property id="floorBpm" type="number">133</property>
+    <property id="runMin" type="float">4.0</property>
+    <property id="reps" type="number">5</property>
+    <property id="walkMin" type="float">2.0</property>
+    <property id="warmupMin" type="number">5</property>
+    <property id="lagS" type="number">10</property>
+</properties>

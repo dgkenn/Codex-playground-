@@ -1,0 +1,10 @@
+<strings>
+    <string id="AppName">Zone Two</string>
+    <string id="CeilingTitle">Ceiling (bpm): run blocks end here</string>
+    <string id="FloorTitle">Floor (bpm): walks end here</string>
+    <string id="RunMinTitle">Run block (minutes)</string>
+    <string id="RepsTitle">Run blocks</string>
+    <string id="WalkMinTitle">Walk (minutes, most)</string>
+    <string id="WarmupMinTitle">Warm-up walk (minutes)</string>
+    <string id="LagTitle">Sensor delay (seconds)</string>
+</strings>

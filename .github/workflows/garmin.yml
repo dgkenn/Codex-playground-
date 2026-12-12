@@ -1,0 +1,88 @@
+# Zone Two for Garmin (marathon/garmin): build the Connect IQ watch app for every listed device.
+#
+# Needs a free Garmin developer account (developer.garmin.com/connect-iq) and two repository
+# secrets, GARMIN_USERNAME and GARMIN_PASSWORD, so the SDK manager can download the device files
+# (Garmin serves them only after login). GARMIN_DEVELOPER_KEY (base64 of a DER RSA key) keeps the
+# signing key stable for Connect IQ Store uploads; without it each build signs with a fresh key,
+# which is fine for sideloading.
+#
+# Output (artifact "zone-two-garmin"): ZoneTwo-<device>.prg for sideloading over USB, ZoneTwo.iq
+# for the Connect IQ Store, and build.log.
+name: garmin
+
+on:
+  push:
+    paths: ['marathon/garmin/**', '.github/workflows/garmin.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: garmin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: marathon/garmin
+    env:
+      GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
+      GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+      SDK_VERSION: "9.3.1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Garmin login available?
+        id: creds
+        run: |
+          if [ -z "$GARMIN_USERNAME" ] || [ -z "$GARMIN_PASSWORD" ]; then
+            echo "::warning::Add GARMIN_USERNAME and GARMIN_PASSWORD secrets (free Garmin developer account) to build the Garmin app."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.creds.outputs.ok == 'true'
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache@v4
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          path: ~/.Garmin
+          key: ciq-${{ env.SDK_VERSION }}-${{ hashFiles('marathon/garmin/manifest.xml') }}
+      - name: SDK and device files
+        if: steps.creds.outputs.ok == 'true'
+        run: |
+          curl -s https://raw.githubusercontent.com/lindell/connect-iq-sdk-manager-cli/master/install.sh | sh
+          connect-iq-sdk-manager agreement accept
+          connect-iq-sdk-manager login
+          connect-iq-sdk-manager sdk set "$SDK_VERSION"
+          connect-iq-sdk-manager device download --manifest=manifest.xml
+          echo "$(connect-iq-sdk-manager sdk current-path --bin)" >> "$GITHUB_PATH"
+      - name: Signing key
+        if: steps.creds.outputs.ok == 'true'
+        env:
+          KEY_B64: ${{ secrets.GARMIN_DEVELOPER_KEY }}
+        run: |
+          if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/key.der"
+          else
+            openssl genrsa -out "$RUNNER_TEMP/key.pem" 4096 2>/dev/null
+            openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/key.der" -nocrypt
+          fi
+      - name: Build
+        if: steps.creds.outputs.ok == 'true'
+        run: |
+          mkdir -p out
+          status=0
+          for d in $(grep -o 'product id="[^"]*"' manifest.xml | cut -d'"' -f2); do
+            echo "== $d" | tee -a out/build.log
+            monkeyc -f monkey.jungle -d "$d" -o "out/ZoneTwo-$d.prg" -y "$RUNNER_TEMP/key.der" -w >> out/build.log 2>&1 || { echo "FAILED $d" | tee -a out/build.log; status=1; }
+          done
+          echo "== store package" | tee -a out/build.log
+          monkeyc -f monkey.jungle -e -r -o out/ZoneTwo.iq -y "$RUNNER_TEMP/key.der" -w >> out/build.log 2>&1 || status=1
+          grep -E "ERROR|WARNING|FAILED" out/build.log | sort | uniq -c | sort -rn | head -40 || true
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.creds.outputs.ok == 'true'
+        with:
+          name: zone-two-garmin
+          path: marathon/garmin/out
