@@ -7,6 +7,8 @@ import Foundation
 
 public enum RouteZone: String, Sendable, CaseIterable {
     case recovering, inBand, over, unknown
+    /// Runs without heart rate are coloured by what the runner was doing.
+    case running, walking
 
     public var label: String {
         switch self {
@@ -14,6 +16,8 @@ public enum RouteZone: String, Sendable, CaseIterable {
         case .inBand: return "in your band"
         case .over: return "over the ceiling"
         case .unknown: return "no heart rate"
+        case .running: return "running"
+        case .walking: return "walking"
         }
     }
 }
@@ -45,8 +49,12 @@ public enum RouteHeart {
     public static func stretches(_ s: CompactSession, minPoints: Int = 4) -> [RouteStretch] {
         let n = s.route.count
         guard n >= 2 else { return [] }
-        let zones = (0..<n).map { i in
-            zone(hr(at: s.routeTime(i), s), floor: s.plan.floorBpm, ceiling: s.plan.ceilingBpm)
+        let withHr = Double(s.hr.compactMap { $0 }.count) / Double(max(1, s.hr.count))
+        let labels = s.labels.sorted { $0.t < $1.t }
+        let zones = (0..<n).map { i -> RouteZone in
+            let t = s.routeTime(i)
+            if withHr < 0.2 { return labels.last { Double($0.t) <= t }?.label == "run" ? .running : .walking }
+            return zone(hr(at: t, s), floor: s.plan.floorBpm, ceiling: s.plan.ceilingBpm)
         }
         // Runs of equal zones.
         var runs: [(from: Int, to: Int, zone: RouteZone)] = []

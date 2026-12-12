@@ -108,6 +108,10 @@ extension Cue {
             return "Downhill. Short, quick steps."
         case let .fuel(n, _):
             return n == 1 ? "Time to fuel. First gel." : "Time to fuel. Gel \(n)."
+        case .noSensor:
+            return "No heart rate sensor. Running by time and feel: easy enough to talk in sentences."
+        case .talkCheck:
+            return "Talk check. Say a full sentence out loud. If you can't, slow down."
         }
     }
 }

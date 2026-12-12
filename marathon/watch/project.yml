@@ -54,6 +54,11 @@ targets:
         NSHealthShareUsageDescription: "Zone Two reads your overnight HRV, resting heart rate and sleep to judge morning readiness, your cardio fitness, and runs other apps saved, so every run counts in your training load."
         NSHealthUpdateUsageDescription: "Zone Two opens runs on your watch, which saves them as workouts in Health."
         NSSupportsLiveActivities: true
+        # Run with the iPhone alone: GPS, any Bluetooth heart-rate sensor, cues with the screen locked.
+        NSLocationWhenInUseUsageDescription: "Zone Two records your route and distance when you run with your iPhone, and finds the weather where you run."
+        NSBluetoothAlwaysUsageDescription: "Zone Two reads heart rate from your strap, armband or watch (Garmin, Coros, Polar, Suunto, Whoop, Amazfit) when you run with your iPhone."
+        NSMotionUsageDescription: "Zone Two reads your step rate when you run with your iPhone."
+        UIBackgroundModes: [location, audio, bluetooth-central]
     entitlements:
       path: App/App.entitlements
       properties:

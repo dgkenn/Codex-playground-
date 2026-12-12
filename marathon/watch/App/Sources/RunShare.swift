@@ -17,6 +17,8 @@ enum RunLook {
         case .inBand: return Theme.coral
         case .over: return over
         case .unknown: return Theme.sand.opacity(0.8)
+        case .running: return Theme.coral
+        case .walking: return Theme.sky
         }
     }
 
@@ -190,7 +192,7 @@ struct ShareCardView: View {
     private var legend: some View {
         let present = Set(RouteHeart.stretches(session).map(\.zone))
         return HStack(spacing: 12) {
-            ForEach([RouteZone.recovering, .inBand, .over].filter { present.contains($0) }, id: \.self) { z in
+            ForEach([RouteZone.recovering, .inBand, .over, .running, .walking].filter { present.contains($0) }, id: \.self) { z in
                 HStack(spacing: 4) {
                     Circle().fill(RunLook.color(z)).frame(width: 6, height: 6)
                     Text(z.label).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.sand.opacity(0.7))

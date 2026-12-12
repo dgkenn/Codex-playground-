@@ -248,7 +248,7 @@ public final class CoachBook {
     public func apply(_ s: CompactSession, now: Date = Date()) -> CoachRecord? {
         if state.records.contains(where: { $0.startedAt == s.startedAt }) { return nil }
         if let talk = s.effort?.talk { state.talk.append(TalkEntry(answer: talk, at: now)) }
-        guard let hb = s.stats.hrBlocks, let j = Progression.judge(hb) else { return nil }
+        guard let hb = s.stats.hrBlocks, let j = Progression.judge(hb) ?? Progression.judgeByFeel(hb, effort: s.effort) else { return nil }
         let onRung = Ladder.index(of: s.plan) == state.ladder.rung
         let step: Step
         if onRung {
@@ -289,8 +289,33 @@ public final class CoachBook {
 
 extension Progression {
     /// progression.js talkTestApplies: ask only when heart rate actually ended two or more blocks.
+    /// Without a sensor the talk test is the only gauge, so it is always asked.
     public static func talkTestApplies(_ s: SessionHrBlocks?) -> Bool {
-        guard let s, s.governedBy == "hr" else { return false }
+        guard let s else { return false }
+        if s.governedBy != "hr" { return true }
         return s.blocksCut >= 2
+    }
+
+    /// A run with no heart rate (blocks on the clock): judged by whether every block was run and how
+    /// it felt. All blocks done, effort 6 or under and able to talk: move up. Hard (8+) or unable to
+    /// talk: repeat. Stopped short: repeat. Without a rating there is nothing to judge it by.
+    public static func judgeByFeel(_ s: SessionHrBlocks?, effort: Effort?) -> Judgement? {
+        guard let s, s.governedBy != "hr", let planned = s.blocksPlanned, planned > 0, let effort,
+              effort.rpe != nil || effort.talk != nil else { return nil }
+        let rpe = effort.rpe ?? 5
+        let done = s.runBlocks >= planned
+        let of = "\(min(s.runBlocks, planned)) of \(planned) blocks run, by time (no heart-rate sensor)"
+        if !done {
+            return Judgement(verdict: .repeat, reason: "\(of).", next: "Repeat this rung.")
+        }
+        if rpe >= 8 || effort.talk == .hard {
+            return Judgement(verdict: .repeat, reason: "\(of), and it felt hard (\(rpe)/10\(effort.talk == .hard ? ", couldn't talk" : "")).",
+                             next: "Repeat this rung, easier: you should be able to talk.")
+        }
+        if rpe <= 6, effort.talk != .hard {
+            return Judgement(verdict: .advance, reason: "\(of), effort \(rpe)/10\(effort.talk == .easy ? ", talking easily" : "").",
+                             next: "Move up a rung: longer run blocks.")
+        }
+        return Judgement(verdict: .repeat, reason: "\(of), effort \(rpe)/10: close, not comfortable yet.", next: "Repeat this rung.")
     }
 }

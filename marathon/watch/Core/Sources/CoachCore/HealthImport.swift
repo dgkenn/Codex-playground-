@@ -21,6 +21,8 @@ public struct WorkoutSamples: Sendable {
     public var power: [(at: Date, w: Double)] = []
     public var steps: [(start: Date, end: Date, count: Double)] = []
     public var route: [(at: Date, lat: Double, lon: Double)] = []
+    /// Where it came in from ("Apple Health", "Strava").
+    public var via = "Apple Health"
 
     public init(start: Date, end: Date, sourceName: String, totalDistanceM: Double? = nil) {
         self.start = start; self.end = end; self.sourceName = sourceName; self.totalDistanceM = totalDistanceM
@@ -122,7 +124,7 @@ public enum HealthImport {
         return CompactSession(
             schemaVersion: 2, startedAt: iso.string(from: w.start),
             title: "Run: \(minutes) min (\(w.sourceName))", mode: "continuous", surface: "road",
-            notes: "Imported from Apple Health, recorded by \(w.sourceName).",
+            notes: "Imported from \(w.via), recorded by \(w.sourceName).",
             stats: stats, stepS: step, t0: 0, nFull: total, t: ts, hr: hr,
             spd: spd.map { $0.map { Int(($0 * 10).rounded()) } },
             grd: Array(repeating: nil, count: n), acc: Array(repeating: nil, count: n),

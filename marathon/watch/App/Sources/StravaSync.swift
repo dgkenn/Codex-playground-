@@ -189,6 +189,61 @@ final class StravaSync: ObservableObject {
         status = "Strava is still processing; it will appear shortly"; log("upload \(id) still processing")
     }
 
+    // MARK: - import (Fitbit, Samsung, Coros, Suunto… runs that reach Strava but not Apple Health)
+
+    /// Runs on Strava from the last `days` that aren't here yet, with their heart rate, pace and route.
+    /// Zone Two's own uploads and anything already imported (same start ±10 min) are skipped.
+    func importRuns(days: Int = 90, limit: Int = 30) async -> String {
+        guard let token = await accessToken() else { return "Connect Strava first." }
+        let after = Int(Date().addingTimeInterval(-Double(days) * 86_400).timeIntervalSince1970)
+        var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/athlete/activities?after=\(after)&per_page=100")!)
+        r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard let (data, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            log("import: activity list failed"); return "Strava didn't answer; try again."
+        }
+        let mine = Set(uploaded.values)
+        let existing = Sessions.store.all()
+        var added: [CompactSession] = [], devices = Set<String>()
+        for a in list.prefix(200) where ((a["sport_type"] as? String) ?? (a["type"] as? String) ?? "").contains("Run") {
+            guard added.count < limit, let id = a["id"] as? Int, !mine.contains(id),
+                  (a["external_id"] as? String)?.hasPrefix("zonetwo-") != true,
+                  let startS = a["start_date"] as? String, let start = ISO8601DateFormatter().date(from: startS),
+                  !HealthImport.isDuplicate(start, of: existing + added) else { continue }
+            let device = (a["device_name"] as? String) ?? "Strava"
+            if let s = await session(id, start: start, elapsed: a["elapsed_time"] as? Double ?? 0,
+                                     distance: a["distance"] as? Double, device: device, token: token) {
+                _ = try? Sessions.store.save(s); added.append(s); devices.insert(device)
+            }
+        }
+        log("import: \(added.count) runs from \(devices.sorted())")
+        return added.isEmpty ? "No new runs on Strava." : "Brought in \(added.count) run\(added.count == 1 ? "" : "s") from Strava (\(devices.sorted().joined(separator: ", ")))."
+    }
+
+    /// One activity's streams as a session (the same 5-second grid as Health imports).
+    private func session(_ id: Int, start: Date, elapsed: Double, distance: Double?, device: String, token: String) async -> CompactSession? {
+        var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/activities/\(id)/streams?keys=time,heartrate,distance,latlng,velocity_smooth&key_by_type=true")!)
+        r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        guard let (data, _) = try? await URLSession.shared.data(for: r),
+              let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let time = (j["time"] as? [String: Any])?["data"] as? [Double], !time.isEmpty else { return nil }
+        func series(_ k: String) -> [Any]? { (j[k] as? [String: Any])?["data"] as? [Any] }
+        var w = WorkoutSamples(start: start, end: start.addingTimeInterval(max(elapsed, time.last ?? 0)), sourceName: device, totalDistanceM: distance)
+        w.via = "Strava"
+        let hr = series("heartrate") as? [Double], dist = series("distance") as? [Double]
+        let vel = series("velocity_smooth") as? [Double], ll = series("latlng") as? [[Double]]
+        for (i, t) in time.enumerated() {
+            let at = start.addingTimeInterval(t)
+            if let h = hr?[safe: i] { w.hr.append((at, h)) }
+            if let v = vel?[safe: i] { w.speed.append((at, v)) }
+            if let d = dist, i > 0, let a = d[safe: i - 1], let b = d[safe: i], b >= a {
+                w.distance.append((start.addingTimeInterval(time[i - 1]), at, b - a))
+            }
+            if let p = ll?[safe: i], p.count == 2 { w.route.append((at, p[0], p[1])) }
+        }
+        return HealthImport.session(w)
+    }
+
     private func mark(_ s: CompactSession, _ activity: Int) {
         uploaded[s.startedAt] = activity
         UserDefaults.standard.set(uploaded, forKey: Self.uploadedKey)
@@ -225,6 +280,8 @@ struct StravaView: View {
     @Environment(\.webAuthenticationSession) private var webAuth
     @State private var clientId = StravaSync.shared.clientId
     @State private var secret = ""
+    @State private var importing = false
+    @State private var importMessage: String?
 
     static let orange = Color(red: 0.988, green: 0.322, blue: 0)   // Strava's own, for their marks only
 
@@ -236,6 +293,12 @@ struct StravaView: View {
                     Toggle("Send every run", isOn: Binding(get: { strava.auto }, set: { strava.auto = $0 }))
                     Button(strava.busy ? "Sending…" : "Send runs not on Strava yet") { strava.uploadPending(coach, limit: 10) }
                         .disabled(strava.busy)
+                    Button(importing ? "Bringing in runs…" : "Bring in runs from Strava") {
+                        importing = true
+                        Task { importMessage = await strava.importRuns(); importing = false; coach.reload() }
+                    }
+                    .disabled(importing)
+                    if let importMessage { Text(importMessage).font(.footnote).foregroundStyle(Theme.muted) }
                     Button("Disconnect", role: .destructive) { Task { await strava.disconnect() } }
                 } else {
                     Button {
@@ -249,7 +312,7 @@ struct StravaView: View {
                     .disabled(!strava.hasApp)
                 }
             } footer: {
-                Text("Each run goes up with every run and walk block as a lap, your heart rate, route, cadence and power, and a note on how much of it you spent in your heart band. If Strava also imports from Apple Health, turn that off in Strava (Settings → Applications) to avoid doubles.")
+                Text("Each run goes up with every run and walk block as a lap, your heart rate, route, cadence and power, and a note on how much of it you spent in your heart band. Runs from watches that reach Strava but not Apple Health (Fitbit, Samsung, Coros, Suunto…) come in with \u{201C}Bring in runs\u{201D}. If Strava also imports from Apple Health, turn that off in Strava (Settings → Applications) to avoid doubles.")
             }
             if !strava.connected {
                 Section {

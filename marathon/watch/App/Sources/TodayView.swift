@@ -13,6 +13,7 @@ struct TodayView: View {
     @State private var startMessage: String?
     @State private var starting = false
     @State private var adjusting = false
+    @State private var phoneRun = false
 
     private let dayLetters = ["M", "T", "W", "T", "F", "S", "S"]
     private var today: Int { TrainingPlan.dayIndex(Date()) }
@@ -97,6 +98,7 @@ struct TodayView: View {
             Text("The rest of the plan stays as it is. Below the neck and mild, an easy run is usually fine; a fever or chest symptoms mean rest.")
         }
         .sheet(isPresented: $showNiggle) { NiggleSheet().environmentObject(coach) }
+        .fullScreenCover(isPresented: $phoneRun) { PhoneRunView().environmentObject(coach) }
         .alert("Start on watch", isPresented: Binding(get: { startMessage != nil }, set: { if !$0 { startMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(startMessage ?? "") }
@@ -145,6 +147,11 @@ struct TodayView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(starting)
+                    Button { phoneRun = true } label: {
+                        Label("No Apple Watch? Run with iPhone", systemImage: "iphone.radiowaves.left.and.right")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.inkDeep)
+                    }
+                    .buttonStyle(.plain)
                 } else if let plan = coach.plan, let monday = plan.weekStart(coach.position.phase, coach.position.week) {
                     NavigationLink {
                         WorkoutDetailView(session: s, phase: coach.position.phase, week: coach.position.week,

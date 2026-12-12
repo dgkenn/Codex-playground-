@@ -106,6 +106,18 @@ struct RunFace: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
 
                     Spacer(minLength: 0)
+                    if workout.noSensor {
+                        // No sensor: the block's time left is what matters.
+                        Text(d.clock)
+                            .font(.system(size: w * 0.36, weight: .bold, design: .rounded).width(.condensed).monospacedDigit())
+                            .foregroundStyle(tone)
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                            .frame(maxWidth: .infinity)
+                        Text("by time and feel · talk easily")
+                            .font(.system(size: w * 0.065, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    } else {
                     Text(workout.heartRate.map { String(Int($0)) } ?? "--")
                         .font(.system(size: w * 0.44, weight: .bold, design: .rounded).width(.condensed).monospacedDigit())
                         .foregroundStyle(FacePalette.zone(d.zone).opacity(dim ? 0.7 : 1))
@@ -116,6 +128,7 @@ struct RunFace: View {
                         .font(.system(size: w * 0.07, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.7))
                         .lineLimit(1).minimumScaleFactor(0.7)
+                    }
                     Spacer(minLength: 0)
 
                     if workout.phase == .warmup && !workout.paused && !dim {
@@ -125,6 +138,7 @@ struct RunFace: View {
                         }
                         .tint(FacePalette.tone(.run))
                         .buttonStyle(.borderedProminent)
+                        .modifier(PrimaryGesture())
                     } else {
                         bottomLine(w)
                     }
@@ -277,5 +291,13 @@ struct ZoneGauge: View {
                 }
             }
         }
+    }
+}
+
+/// Hands-free: on watchOS 11+, a double tap of finger and thumb presses the main button (skip the
+/// warm-up), so nothing needs touching mid-run with sweaty or gloved hands.
+struct PrimaryGesture: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(watchOS 11.0, *) { content.handGestureShortcut(.primaryAction) } else { content }
     }
 }

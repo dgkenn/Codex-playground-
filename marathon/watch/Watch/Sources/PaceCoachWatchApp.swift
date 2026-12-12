@@ -67,6 +67,7 @@ struct StartView: View {
     @State private var voiceOn = Voice.shared.enabled
     @State private var outAndBack = WorkoutManager.outAndBack
     @State private var treadmill = WorkoutManager.treadmill
+    @State private var batterySaver = WorkoutManager.batterySaver
     @ObservedObject private var band = HeartBand.shared
 
     private var stepText: String {
@@ -99,6 +100,13 @@ struct StartView: View {
                         }
                     }
                     .onChange(of: treadmill) { WorkoutManager.treadmill = treadmill }
+                    Toggle(isOn: $batterySaver) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Battery saver")
+                            Text("Long runs: lighter GPS, more hours").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: batterySaver) { WorkoutManager.batterySaver = batterySaver }
                     Toggle(isOn: $outAndBack) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Out and back")

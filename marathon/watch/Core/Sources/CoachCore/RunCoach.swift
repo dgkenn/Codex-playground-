@@ -26,6 +26,10 @@ public enum Cue: Equatable, Sendable {
     case downhill
     /// Time to eat: serving `n` (FuelWatch).
     case fuel(n: Int, grams: Int?)
+    /// No heart-rate sensor after a minute: blocks run on the clock, effort by feel.
+    case noSensor
+    /// No sensor: halfway through a run block, the talk test stands in for the ceiling.
+    case talkCheck
 }
 
 public final class RunCoach {
@@ -46,6 +50,10 @@ public final class RunCoach {
     public var homeGuide: HomeGuide?
     public private(set) var home: HomeGuide.Status?
     private var hrLostSaid = false
+    /// No heart rate has come in at all: the run is by time and feel (blocks fall back to the clock).
+    public private(set) var noSensor = false
+    public var noSensorAfterS: Double = 60
+    private var talkCheckedRep = 0
     private var lastHrT: Double?
     private var hadHr = false
     private(set) public var lastT: Double = 0
@@ -101,6 +109,16 @@ public final class RunCoach {
         powerWatch?.add(powerW, at: t)
         var cues: [Cue] = []
         let reading = (hr ?? 0) > 0 ? hr : nil
+        if reading != nil, noSensor {
+            noSensor = false
+            recorder.log(t, "heart rate found — blocks by heart rate from now")
+            cues.append(.hrBack)
+        }
+        if !hadHr, !noSensor, reading == nil, t >= noSensorAfterS {
+            noSensor = true
+            recorder.log(t, "no heart-rate sensor — blocks on the clock, effort by feel and the talk test")
+            cues.append(.noSensor)
+        }
         if let reading {
             lastHrT = t
             lastHr = reading
@@ -164,6 +182,12 @@ public final class RunCoach {
                 recorder.log(t, String(format: "“%@” out %.2f km; the rest reaches %.2f km", c.spoken, r.status.out / 1000, r.status.reach / 1000))
                 cues.append(c)
             }
+        }
+
+        if noSensor, blocks.phase == .run, blocks.rep > talkCheckedRep, blocks.elapsed(t) >= plan.runMin * 30 {
+            talkCheckedRep = blocks.rep
+            recorder.log(t, "“Talk check.” (no sensor)")
+            cues.append(.talkCheck)
         }
 
         if var f = fuelWatch, blocks.phase != .cooldown, blocks.phase != .done, let n = f.update(t: t) {

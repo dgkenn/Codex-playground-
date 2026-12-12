@@ -53,6 +53,8 @@ final class WorkoutManager: NSObject, ObservableObject {
     @Published var cadenceSpm: Double?
     /// Out-and-back: how far the rest reaches, when to turn, how long home is.
     @Published var home: HomeGuide.Status?
+    /// No heart rate at all this run: the face shows the block clock big instead.
+    @Published var noSensor = false
     /// This run is on a treadmill (set at start from `treadmill`).
     private(set) var indoor = false
     static let treadmillKey = "zonetwo.treadmill"
@@ -60,6 +62,12 @@ final class WorkoutManager: NSObject, ObservableObject {
     static var treadmill: Bool {
         get { UserDefaults.standard.bool(forKey: treadmillKey) }
         set { UserDefaults.standard.set(newValue, forKey: treadmillKey) }
+    }
+    static let batterySaverKey = "zonetwo.batterySaver"
+    /// Long runs: GPS to ~10 m and a fix every 10 m instead of every metre, for hours more battery.
+    static var batterySaver: Bool {
+        get { UserDefaults.standard.bool(forKey: batterySaverKey) }
+        set { UserDefaults.standard.set(newValue, forKey: batterySaverKey) }
     }
     static let outAndBackKey = "zonetwo.outAndBack"
     static var outAndBack: Bool {
@@ -206,6 +214,8 @@ final class WorkoutManager: NSObject, ObservableObject {
         } else {
             DiagnosticsLog.shared.record("altimeter", "not available")
         }
+        location.desiredAccuracy = Self.batterySaver ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyBest
+        location.distanceFilter = Self.batterySaver ? 10 : kCLDistanceFilterNone
         if !indoor { location.startUpdatingLocation() }
         DiagnosticsLog.shared.record("gps", "started, authorization \(location.authorizationStatus.rawValue)")
         if CMPedometer.isCadenceAvailable() {
@@ -386,6 +396,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         distance = distanceM
         paceMps = speed
         home = coach.home
+        noSensor = coach.noSensor
         gradePct = coach.currentGrade.map { Int(($0 * 100).rounded()) }
         refreshDisplay()
         pushLive(coach, force: coach.phase != lastLivePhase)
@@ -460,6 +471,12 @@ final class WorkoutManager: NSObject, ObservableObject {
         case let .fuel(n, grams):
             banner = "Fuel — gel \(n)" + (grams.map { " (\($0) g)" } ?? "")
             Self.buzz(2, .success)
+        case .noSensor:
+            banner = "No heart rate — by time and feel"
+            device.play(.retry)
+        case .talkCheck:
+            banner = "Talk check — say a sentence"
+            device.play(.click)
         }
         Voice.shared.say(cue.spoken)
         DiagnosticsLog.shared.record("cue", cue.spoken)

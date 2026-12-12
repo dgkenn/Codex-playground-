@@ -73,11 +73,19 @@ struct RunDetailView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, coords.count >= 2 ? -78 : 0)
                 VStack(spacing: 14) {
-                    if let sum {
+                    if session.stats.hrCoveragePct < 20 {
+                        Card("By time and feel") {
+                            Text("No heart rate on this run, so the blocks ran on the clock and the talk test set the effort. Any Bluetooth heart-rate strap, armband or watch in broadcast mode brings the heart back.")
+                                .font(.subheadline).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    if let sum, session.stats.hrCoveragePct >= 20 {
                         heartCard(sum)
                         moreHeart(sum)
                         if !sum.story.isEmpty { storyCard(sum.story) }
                         zonesCard(sum.run)
+                    } else if let sum, !sum.story.isEmpty {
+                        storyCard(sum.story)
                     }
                     paceCard
                     blocksCard
@@ -237,7 +245,7 @@ struct RunDetailView: View {
     private var legend: some View {
         let present = Set(stretches.map(\.zone))
         return HStack(spacing: 12) {
-            ForEach([RouteZone.recovering, .inBand, .over].filter { present.contains($0) }, id: \.self) { z in
+            ForEach([RouteZone.recovering, .inBand, .over, .running, .walking].filter { present.contains($0) }, id: \.self) { z in
                 HStack(spacing: 5) {
                     Capsule().fill(RunLook.color(z)).frame(width: 14, height: 5)
                     Text(z.label)

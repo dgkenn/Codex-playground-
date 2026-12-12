@@ -136,7 +136,8 @@ public final class SessionRecorder {
             gradeKnownPct: t.isEmpty ? 0 : Int((100 * Double(grade.compactMap { $0 }.count) / Double(t.count)).rounded()),
             splits: splits(),
             source: "watch",
-            hrBlocks: summary.map { SessionHrBlocks($0, plan: plan) },
+            hrBlocks: summary.map { SessionHrBlocks($0, plan: plan,
+                                                    governedBy: !t.isEmpty && Double(known.count) / Double(t.count) >= 0.5 ? "hr" : "time") },
             avgCadence: Self.mean(runningIdx.map { cadence[$0] }),
             avgPowerW: Self.mean(runningIdx.map { powerW[$0] }),
             hrBandPct: hrBandPct)
@@ -276,7 +277,7 @@ public struct SessionHrBlocks: Codable, Equatable, Sendable {
         self.endedBy = endedBy; self.governedBy = governedBy; self.warmupSkippedAtS = warmupSkippedAtS
     }
 
-    init(_ s: HrBlockSummary, plan: RunPlan) {
+    init(_ s: HrBlockSummary, plan: RunPlan, governedBy: String = "hr") {
         runBlocks = s.runBlocks
         blocksPlanned = s.blocksPlanned
         blocksFull = s.blocksFull
@@ -290,7 +291,7 @@ public struct SessionHrBlocks: Codable, Equatable, Sendable {
         ceilingBpm = Int(s.ceilingBpm.rounded())
         floorBpm = Int(s.floorBpm.rounded())
         endedBy = s.endedBy
-        governedBy = "hr"
+        self.governedBy = governedBy
         warmupSkippedAtS = s.warmupSkippedAtS.map { Int($0.rounded()) }
     }
 }
