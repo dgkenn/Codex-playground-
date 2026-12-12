@@ -130,6 +130,17 @@ public struct TrainingPlan: Codable, Equatable, Sendable {
         return calendar.date(byAdding: .day, value: 7 * idx, to: calendar.startOfDay(for: start))
     }
 
+    /// Put a session on a day of a week (replacing what was there); a "rest" session clears the day.
+    public mutating func replace(phase phaseId: String, week: Int, day: Int, with session: PlanSession?) {
+        guard let pi = phases.firstIndex(where: { $0.phase == phaseId }), week >= 1, week <= phases[pi].weeks.count else { return }
+        var w = phases[pi].weeks[week - 1]
+        w.sessions.removeAll { $0.day == day }
+        if var s = session, s.type != "rest" { s.day = day; w.sessions.append(s) }
+        w.sessions.sort { $0.day < $1.day }
+        w.km = (w.sessions.filter(\.isRun).reduce(0) { $0 + ($1.km ?? 0) } * 10).rounded() / 10
+        phases[pi].weeks[week - 1] = w
+    }
+
     /// Move a session to another day of the same week; whatever was there takes its old day.
     public mutating func move(phase phaseId: String, week: Int, from: Int, to: Int) {
         guard let pi = phases.firstIndex(where: { $0.phase == phaseId }), week >= 1, week <= phases[pi].weeks.count,

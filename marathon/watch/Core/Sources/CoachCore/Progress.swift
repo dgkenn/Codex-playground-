@@ -267,6 +267,47 @@ public struct ProgressReport: Sendable {
         }
     }
 
+    // MARK: fitness and fatigue
+    //
+    // The Banister model TrainingPeaks made familiar: fitness is the 42-day average of daily load,
+    // fatigue the 7-day average, form the difference. Form above zero: fresh; well below: tired.
+
+    public struct FitnessDay: Equatable, Sendable, Identifiable {
+        public var id: Date { date }
+        public let date: Date
+        public let fitness: Double
+        public let fatigue: Double
+        public var form: Double { fitness - fatigue }
+    }
+
+    public func fitnessSeries(days: Int = 120, calendar: Calendar = .mondayFirst) -> [FitnessDay] {
+        guard let first = runs.first else { return [] }
+        var byDay: [Date: Double] = [:]
+        for r in runs { byDay[calendar.startOfDay(for: r.date), default: 0] += r.trimp }
+        let start = calendar.startOfDay(for: first.date), end = calendar.startOfDay(for: now)
+        var ctl = 0.0, atl = 0.0
+        var out: [FitnessDay] = []
+        var d = start
+        let kc = 1 - exp(-1.0 / 42), ka = 1 - exp(-1.0 / 7)
+        while d <= end {
+            let load = byDay[d] ?? 0
+            ctl += (load - ctl) * kc
+            atl += (load - atl) * ka
+            out.append(FitnessDay(date: d, fitness: ctl, fatigue: atl))
+            d = calendar.date(byAdding: .day, value: 1, to: d)!
+        }
+        return Array(out.suffix(days))
+    }
+
+    public static func formWords(_ form: Double) -> String {
+        switch form {
+        case 5...: return "fresh — a good day to race or test"
+        case -10..<5: return "balanced — training is being absorbed"
+        case -25 ..< -10: return "carrying fatigue — normal in a building week"
+        default: return "very tired — an easy few days would pay off"
+        }
+    }
+
     // MARK: consistency
 
     /// Weeks in a row with at least two runs, counting back from this week (this week counts once it has two).

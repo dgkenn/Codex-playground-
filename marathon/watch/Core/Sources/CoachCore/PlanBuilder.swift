@@ -62,6 +62,77 @@ public struct RecentRace: Codable, Equatable, Sendable {
     public init(distanceM: Double, seconds: Double) { self.distanceM = distanceM; self.seconds = seconds }
 }
 
+/// Everything a runner can tune beyond the basics. All optional: an empty set of options gives the
+/// standard plan, and plans saved before an option existed read back unchanged.
+public struct PlanOptions: Codable, Equatable, Sendable {
+    /// Plan length after the run/walk foundation when there is no race date (weeks).
+    public var weeks: Int?
+    /// A finish time to train for (seconds); race-pace sessions use it instead of the prediction.
+    public var goalTimeS: Double?
+    /// Hard sessions a week (0–2) instead of the plan's choice.
+    public var qualityPerWeek: Int?
+    /// Session types to leave out: "hills", "intervals", "threshold", "race_pace", "time_trial", "strides".
+    public var avoid: [String]
+    /// The longest a long run may take (minutes).
+    public var longRunMaxMinutes: Double?
+    /// Most minutes available on a weekday (Monday = 0), for any run that day.
+    public var dayMaxMinutes: [Int: Double]
+    /// Days for easy cross-training (bike, swim, elliptical) instead of nothing.
+    public var crossTrainDays: [Int]
+    /// Run/walk inside easy and long runs, as long as you like (the Galloway way).
+    public var walkBreaks: Bool
+    public var walkBreakRunMin: Double
+    public var walkBreakWalkMin: Double
+    /// Your own top of Zone 2 (bpm), e.g. from a lab test or your talk test.
+    public var easyHrCap: Double?
+    /// Include 5K time trials that recalibrate paces.
+    public var timeTrials: Bool
+    /// A lighter week every N weeks (3, 4 or 5; 0 for none).
+    public var cutbackEvery: Int
+    /// Taper length (weeks) instead of the race's default.
+    public var taperWeeks: Int?
+
+    public init(weeks: Int? = nil, goalTimeS: Double? = nil, qualityPerWeek: Int? = nil, avoid: [String] = [],
+                longRunMaxMinutes: Double? = nil, dayMaxMinutes: [Int: Double] = [:], crossTrainDays: [Int] = [],
+                walkBreaks: Bool = false, walkBreakRunMin: Double = 4, walkBreakWalkMin: Double = 1, easyHrCap: Double? = nil,
+                timeTrials: Bool = true, cutbackEvery: Int = 4, taperWeeks: Int? = nil) {
+        self.weeks = weeks; self.goalTimeS = goalTimeS; self.qualityPerWeek = qualityPerWeek; self.avoid = avoid
+        self.longRunMaxMinutes = longRunMaxMinutes; self.dayMaxMinutes = dayMaxMinutes; self.crossTrainDays = crossTrainDays
+        self.walkBreaks = walkBreaks; self.walkBreakRunMin = walkBreakRunMin; self.walkBreakWalkMin = walkBreakWalkMin
+        self.easyHrCap = easyHrCap; self.timeTrials = timeTrials; self.cutbackEvery = cutbackEvery; self.taperWeeks = taperWeeks
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case weeks, goalTimeS, qualityPerWeek, avoid, longRunMaxMinutes, dayMaxMinutes, crossTrainDays, walkBreaks
+        case walkBreakRunMin, walkBreakWalkMin, easyHrCap, timeTrials, cutbackEvery, taperWeeks
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let o = PlanOptions()
+        weeks = try c.decodeIfPresent(Int.self, forKey: .weeks)
+        goalTimeS = try c.decodeIfPresent(Double.self, forKey: .goalTimeS)
+        qualityPerWeek = try c.decodeIfPresent(Int.self, forKey: .qualityPerWeek)
+        avoid = try c.decodeIfPresent([String].self, forKey: .avoid) ?? o.avoid
+        longRunMaxMinutes = try c.decodeIfPresent(Double.self, forKey: .longRunMaxMinutes)
+        dayMaxMinutes = try c.decodeIfPresent([Int: Double].self, forKey: .dayMaxMinutes) ?? o.dayMaxMinutes
+        crossTrainDays = try c.decodeIfPresent([Int].self, forKey: .crossTrainDays) ?? o.crossTrainDays
+        walkBreaks = try c.decodeIfPresent(Bool.self, forKey: .walkBreaks) ?? o.walkBreaks
+        walkBreakRunMin = try c.decodeIfPresent(Double.self, forKey: .walkBreakRunMin) ?? o.walkBreakRunMin
+        walkBreakWalkMin = try c.decodeIfPresent(Double.self, forKey: .walkBreakWalkMin) ?? o.walkBreakWalkMin
+        easyHrCap = try c.decodeIfPresent(Double.self, forKey: .easyHrCap)
+        timeTrials = try c.decodeIfPresent(Bool.self, forKey: .timeTrials) ?? o.timeTrials
+        cutbackEvery = try c.decodeIfPresent(Int.self, forKey: .cutbackEvery) ?? o.cutbackEvery
+        taperWeeks = try c.decodeIfPresent(Int.self, forKey: .taperWeeks)
+    }
+
+    /// The quality types a runner can leave out, with words.
+    public static let avoidable: [(type: String, label: String)] = [
+        ("strides", "Strides"), ("hills", "Hill repeats"), ("threshold", "Tempo runs"),
+        ("intervals", "Intervals"), ("race_pace", "Race-pace sessions"), ("time_trial", "Time trials"),
+    ]
+}
+
 public struct PlanRequest: Codable, Equatable, Sendable {
     public var goal: RaceGoal
     public var raceDate: Date?
@@ -79,14 +150,19 @@ public struct PlanRequest: Codable, Equatable, Sendable {
     public var age: Double
     public var restingHr: Double
     public var maxHr: Double?
+    /// The fine-tuning (nil in plans built before 0.9: the standard plan).
+    public var options: PlanOptions?
+
+    public var opts: PlanOptions { options ?? PlanOptions() }
 
     public init(goal: RaceGoal, raceDate: Date? = nil, startDate: Date, continuousMinutes: Double, recentRace: RecentRace? = nil,
                 weeklyKm: Double? = nil, runDays: [Int], longRunDay: Int, strengthDays: [Int] = [], style: PlanStyle = .heartRate,
-                ambition: PlanAmbition = .balanced, age: Double, restingHr: Double, maxHr: Double? = nil) {
+                ambition: PlanAmbition = .balanced, age: Double, restingHr: Double, maxHr: Double? = nil,
+                options: PlanOptions? = nil) {
         self.goal = goal; self.raceDate = raceDate; self.startDate = startDate; self.continuousMinutes = continuousMinutes
         self.recentRace = recentRace; self.weeklyKm = weeklyKm; self.runDays = runDays; self.longRunDay = longRunDay
         self.strengthDays = strengthDays; self.style = style; self.ambition = ambition; self.age = age
-        self.restingHr = restingHr; self.maxHr = maxHr
+        self.restingHr = restingHr; self.maxHr = maxHr; self.options = options
     }
 
     public var hrMax: Double { maxHr ?? (208 - 0.7 * age).rounded() }
@@ -105,12 +181,20 @@ public struct PlanMeta: Codable, Equatable, Sendable {
     public var warnings: [String]
 }
 
+public struct WeekReview: Equatable, Sendable {
+    public let done: Int
+    public let planned: Int
+    public let hold: Bool
+    public let text: String
+}
+
 public enum PlanBuilder {
     /// A new runner with no race to go on: about a 33-minute 5K (paces are refined by the first time trial).
     public static let defaultVdot = 30.0
 
     public static func build(_ r: PlanRequest, calendar: Calendar = .mondayFirst, now: Date = Date()) -> TrainingPlan {
         var warnings: [String] = []
+        let o = r.opts
         let start = monday(r.startDate, calendar)
         let runDays = Array(Set(r.runDays + [r.longRunDay])).sorted()
         let zones = HrZones(rest: r.restingHr, max: r.hrMax)
@@ -127,7 +211,7 @@ public enum PlanBuilder {
         }
 
         // How many weeks after the foundation.
-        var mainWeeks = r.goal.defaultWeeks
+        var mainWeeks = max(r.goal.minimumWeeks, o.weeks ?? r.goal.defaultWeeks)
         var raceDate = calendar.date(byAdding: .day, value: 7 * (foundationWeeks + mainWeeks) - 1, to: start)!
         if let rd = r.raceDate, r.goal != .startRunning {
             let weeks = (calendar.dateComponents([.day], from: start, to: monday(rd, calendar)).day ?? 0) / 7 + 1
@@ -168,7 +252,7 @@ public enum PlanBuilder {
         if let k = r.weeklyKm, k > peak * 1.1 { warnings.append("You already run \(Int(k)) km a week, more than this plan's peak (\(Int(peak))). Choose Ambitious, or a longer race.") }
 
         // Phase lengths for the main block.
-        let taper = r.goal.taperWeeks
+        let taper = min(max(0, o.taperWeeks ?? r.goal.taperWeeks), max(0, mainWeeks - 2))
         let rest = max(1, mainWeeks - taper)
         let base = r.goal == .startRunning ? rest : max(1, Int((Double(rest) * 0.4).rounded()))
         let build = r.goal == .startRunning ? 0 : max(1, Int((Double(rest) * 0.35).rounded()))
@@ -187,7 +271,8 @@ public enum PlanBuilder {
         // (capped by distance, and by half the peak week — a marathon's long run is most of a week).
         let share = runDays.count <= 3 ? 0.36 : 0.3
         let longShareMax = r.goal == .marathon ? 0.5 : 0.45
-        let peakLong = r.goal == .startRunning ? 30 * 60 / paces.easy : min(r.goal.longRunCapKm, peak * longShareMax)
+        var peakLong = r.goal == .startRunning ? 30 * 60 / paces.easy : min(r.goal.longRunCapKm, peak * longShareMax)
+        if let cap = o.longRunMaxMinutes ?? o.dayMaxMinutes[r.longRunDay] { peakLong = min(peakLong, cap * 60 / paces.easy) }
         var long = max(4, min(peakLong, startKm * share))
         let climbWeeks = max(1, (1...max(1, totalMain - taper)).filter { $0 % 4 != 0 }.count - 1)
         let longStep = max(0, peakLong - long) / Double(climbWeeks)
@@ -204,7 +289,7 @@ public enum PlanBuilder {
                     let left = totalMain - mainIndex                  // 0 in race week
                     weekKm = maxKm * [0.45, 0.65, 0.8][min(left, 2)]
                     weekLong = maxLong * [0.4, 0.6, 0.75][min(left, 2)]
-                } else if mainIndex % 4 == 0 {
+                } else if o.cutbackEvery > 1, mainIndex % o.cutbackEvery == 0 {
                     cutback = true
                     weekKm = km * 0.8
                     weekLong = long * 0.8
@@ -219,8 +304,9 @@ public enum PlanBuilder {
                     maxKm = max(maxKm, km)
                     maxLong = max(maxLong, long)
                 }
-                let firstTrial = r.recentRace == nil && r.goal != .startRunning && ph.id == "base" && i == min(1, ph.n - 1)
-                let endTrial = ph.id == "build" && i == ph.n - 1 && !isRaceWeek
+                let trials = o.timeTrials && !o.avoid.contains("time_trial")
+                let firstTrial = trials && r.recentRace == nil && r.goal != .startRunning && ph.id == "base" && i == min(1, ph.n - 1)
+                let endTrial = trials && ph.id == "build" && i == ph.n - 1 && !isRaceWeek
                 let sessions = weekSessions(phase: ph.id, weekInPhase: i, phaseWeeks: ph.n, km: weekKm, longKm: weekLong, r: r, runDays: runDays,
                                             paces: paces, zones: zones, cutback: cutback, timeTrial: firstTrial || endTrial,
                                             raceWeek: isRaceWeek)
@@ -239,6 +325,12 @@ public enum PlanBuilder {
         let neededLong: Double? = [.tenK: 10, .half: 15, .marathon: 28][r.goal]
         if let need = neededLong, maxLong < need - 0.5 {
             warnings.append("Before race day the long run only reaches \(Int(maxLong.rounded())) km; a \(r.goal.label.lowercased()) wants about \(Int(need)). A later race, more running days, or a shorter race first would be safer.")
+        }
+        if let g = o.goalTimeS, let d = r.goal.distanceM {
+            let predicted = Daniels.raceSeconds(vdot: paces.vdot, distanceM: d)
+            if g < predicted * 0.95 {
+                warnings.append("Your goal (\(TrainingPaces.clock(g))) is faster than today's fitness predicts (\(TrainingPaces.clock(predicted))). Race-pace sessions train at goal pace; easy days stay easy. The time trials will tell you whether it is on.")
+            }
         }
         let meta = PlanMeta(request: r, startDate: start, raceDate: raceDate, paces: paces, startRung: startRung,
                             createdAt: now, warnings: warnings)
@@ -283,7 +375,8 @@ public enum PlanBuilder {
 
     static func weekSessions(phase: String, weekInPhase i: Int, phaseWeeks: Int, km: Double, longKm: Double, r: PlanRequest, runDays: [Int],
                              paces p: TrainingPaces, zones z: HrZones, cutback: Bool, timeTrial: Bool, raceWeek: Bool) -> [PlanSession] {
-        let w = Workouts(p: p, z: z, style: r.style, goal: r.goal)
+        let o = r.opts
+        let w = Workouts(p: p, z: z, style: r.style, goal: r.goal, options: o)
         let long = r.longRunDay
         var out: [PlanSession] = []
         var used = 0.0
@@ -295,7 +388,7 @@ public enum PlanBuilder {
         }
 
         // Hard days.
-        let qCount: Int = {
+        var qCount: Int = {
             if r.goal == .startRunning { return phase == "base" && i > 0 ? 1 : 0 }
             switch phase {
             case "base": return 1                                  // strides or hills: gentle quality
@@ -303,6 +396,7 @@ public enum PlanBuilder {
             default: return 1
             }
         }()
+        if let q = o.qualityPerWeek { qCount = min(max(0, q), phase == "taper" || raceWeek ? 1 : 2, max(0, runDays.count - 1)) }
         let qDays = qualityDays(runDays, long: long, count: qCount)
         for (k, d) in qDays.enumerated() {
             let s: PlanSession
@@ -316,8 +410,11 @@ public enum PlanBuilder {
                 default: s = w.sharpener(day: d)
                 }
             }
-            out.append(s)
-            used += s.km ?? 0
+            let fitted = w.substitute(s, day: d, km: km, step: i)
+            if let f = fitted {
+                out.append(f)
+                used += f.km ?? 0
+            }
         }
 
         // The long run (unless the race is on that day).
@@ -335,7 +432,41 @@ public enum PlanBuilder {
             let k = max(20 * 60 / p.easy, left / Double(max(1, easyDays.count)))
             out.append(w.easy(day: d, km: min(k, 16)))
         }
+        // Fit each day's time limit.
+        out = out.map { s in
+            guard let cap = o.dayMaxMinutes[s.day], let m = s.minutes, m > cap + 1 else { return s }
+            return w.fit(s, minutes: cap)
+        }
+        // Cross-training on chosen non-running days.
+        for d in o.crossTrainDays where !out.contains(where: { $0.day == d }) {
+            out.append(w.cross(day: d, minutes: min(45, o.dayMaxMinutes[d] ?? 40)))
+        }
         return out
+    }
+
+    /// Start again from this week with new settings (days, goal, options…) or from where the runner
+    /// really is: `recentWeeklyKm` from their last weeks, `continuousMinutes` from the ladder. The race
+    /// date stays unless the request changes it.
+    public static func replan(_ request: PlanRequest, from date: Date = Date(), recentWeeklyKm: Double? = nil,
+                              continuousMinutes: Double? = nil, calendar: Calendar = .mondayFirst) -> TrainingPlan {
+        var r = request
+        r.startDate = date
+        if let k = recentWeeklyKm, k > 0 { r.weeklyKm = k }
+        if let c = continuousMinutes { r.continuousMinutes = max(r.continuousMinutes, c) }
+        return build(r, calendar: calendar, now: date)
+    }
+
+    /// Looking back at last week: when most of it did not happen, hold rather than climb.
+    public static func review(planned: PlanWeek, doneDays: [Int], skippedDays: [Int]) -> WeekReview? {
+        let runs = planned.sessions.filter(\.isRun)
+        guard runs.count >= 2 else { return nil }
+        let done = runs.filter { doneDays.contains($0.day) }.count
+        let share = Double(done) / Double(runs.count)
+        if share < 0.6 {
+            return WeekReview(done: done, planned: runs.count, hold: true,
+                              text: "Last week: \(done) of \(runs.count) runs. Rather than climb on a week that did not happen, rebuild the plan from where you are: same race, volume from what you actually ran.")
+        }
+        return nil
     }
 
     /// Paces changed (a time trial, a race): every session from `fromWeek` on takes the new targets.
@@ -368,14 +499,28 @@ public enum PlanBuilder {
 }
 
 /// The session library: each returns a plan session with its steps and targets.
-struct Workouts {
+public struct Workouts {
     let p: TrainingPaces
     let z: HrZones
     let style: PlanStyle
     let goal: RaceGoal
+    var options = PlanOptions()
+
+    public init(p: TrainingPaces, z: HrZones, style: PlanStyle, goal: RaceGoal, options: PlanOptions = PlanOptions()) {
+        self.p = p; self.z = z; self.style = style; self.goal = goal; self.options = options
+    }
+
+    /// The library for a built plan.
+    public init?(meta: PlanMeta) {
+        guard let paces = meta.paces else { return nil }
+        let r = meta.request
+        self.init(p: paces, z: HrZones(rest: r.restingHr, max: r.hrMax), style: r.style, goal: r.goal, options: r.opts)
+    }
+
+    private var easyTop: Double { options.easyHrCap ?? z.zoneTwoTop }
 
     private func easyTarget() -> StepTarget {
-        style == .heartRate ? StepTarget(paceFast: nil, paceSlow: nil, hrLow: z.zone(2).lo, hrHigh: z.zoneTwoTop, effort: "conversational")
+        style == .heartRate ? StepTarget(paceFast: nil, paceSlow: nil, hrLow: min(z.zone(2).lo, easyTop - 10), hrHigh: easyTop, effort: "conversational")
                             : StepTarget(paceFast: p.easyFast, paceSlow: p.easySlow, effort: "conversational")
     }
     private func pace(_ s: Double, spread: Double = 6, effort: String? = nil) -> StepTarget {
@@ -387,31 +532,41 @@ struct Workouts {
     private func session(_ day: Int, _ type: String, _ title: String, _ wk: StructuredWorkout) -> PlanSession {
         let secs = wk.estSeconds(easyPace: p.easy), m = wk.estMeters(easyPace: p.easy)
         return PlanSession(day: day, title: title, type: type, minutes: (secs / 60).rounded(), km: (m / 100).rounded() / 10,
-                           structure: wk.purpose, workout: wk, hrCeilingBpm: style == .heartRate && ["easy", "long"].contains(type) ? z.zoneTwoTop : nil)
+                           structure: wk.purpose, workout: wk, hrCeilingBpm: style == .heartRate && ["easy", "long"].contains(type) ? easyTop : nil)
     }
 
-    func easy(day: Int, km: Double) -> PlanSession {
+    /// Easy running for `km`: one steady step, or run/walk repeats when the runner wants walk breaks.
+    private func easyBlocks(_ km: Double, label: String) -> [WorkoutBlock] {
+        guard options.walkBreaks else { return [WorkoutBlock(1, [WorkoutStep(.steady, meters: km * 1000, target: easyTarget(), label: label)])] }
+        let run = options.walkBreakRunMin * 60, walk = options.walkBreakWalkMin * 60
+        let total = km * p.easy * 1.08                               // walk breaks slow the average a little
+        let reps = max(1, Int((total / (run + walk)).rounded()))
+        return [WorkoutBlock(reps, [WorkoutStep(.work, seconds: run, target: easyTarget(), label: "Run"),
+                                    WorkoutStep(.recovery, seconds: walk, target: StepTarget(effort: "brisk walk"), label: "Walk")])]
+    }
+
+    public func easy(day: Int, km: Double) -> PlanSession {
         let k = (km * 2).rounded() / 2
-        return session(day, "easy", "Easy run", StructuredWorkout(name: "Easy \(fmt(k)) km",
-            blocks: [WorkoutBlock(1, [WorkoutStep(.steady, meters: k * 1000, target: easyTarget(), label: "Easy")])],
+        return session(day, "easy", "Easy run", StructuredWorkout(name: "Easy \(fmt(k)) km" + (options.walkBreaks ? " (run/walk)" : ""),
+            blocks: easyBlocks(k, label: "Easy"),
             purpose: "Zone 2: easy enough to talk in full sentences. Most of your running lives here; it builds the heart, the legs and the habit."))
     }
 
-    func long(day: Int, km: Double, finishAtMarathonPace: Bool) -> PlanSession {
+    public func long(day: Int, km: Double, finishAtMarathonPace: Bool = false) -> PlanSession {
         if finishAtMarathonPace, km >= 16 {
-            let mp = p.race(42195)
+            let mp = goalPace(42195)
             return session(day, "long", "Long run", StructuredWorkout(name: "Long \(fmt(km)) km, marathon-pace finish",
                 blocks: [WorkoutBlock(1, [WorkoutStep(.steady, meters: (km - 6) * 1000, target: easyTarget(), label: "Easy")]),
                          WorkoutBlock(1, [WorkoutStep(.work, meters: 6000, target: pace(mp, spread: 5), label: "Marathon pace")])],
                 purpose: "The long run with its last 6 km at goal pace: practise the pace, the fuelling and the focus on tired legs."))
         }
-        return session(day, "long", "Long run", StructuredWorkout(name: "Long \(fmt(km)) km",
-            blocks: [WorkoutBlock(1, [WorkoutStep(.steady, meters: km * 1000, target: easyTarget(), label: "Long and easy")])],
+        return session(day, "long", "Long run", StructuredWorkout(name: "Long \(fmt(km)) km" + (options.walkBreaks ? " (run/walk)" : ""),
+            blocks: easyBlocks(km, label: "Long and easy"),
             purpose: "The week's most important run: time on your feet at an easy effort. Slower than you think, and take water if it is over an hour."))
     }
 
-    func strides(day: Int, km: Double) -> PlanSession {
-        let k = max(3, (km * 2).rounded() / 2)
+    public func strides(day: Int, km: Double) -> PlanSession {
+        let k = max(2.5, (km * 2).rounded(.down) / 2)
         return session(day, "strides", "Easy + strides", StructuredWorkout(name: "Easy \(fmt(k)) km + 6 strides",
             blocks: [WorkoutBlock(1, [WorkoutStep(.steady, meters: k * 1000, target: easyTarget(), label: "Easy")]),
                      WorkoutBlock(6, [WorkoutStep(.work, seconds: 20, target: StepTarget(paceFast: nil, paceSlow: nil, effort: "fast and relaxed, not a sprint"), label: "Stride"),
@@ -419,14 +574,14 @@ struct Workouts {
             purpose: "Short, quick, relaxed bursts after an easy run: they teach good form and speed without fatigue."))
     }
 
-    func hills(day: Int, reps: Int) -> PlanSession {
+    public func hills(day: Int, reps: Int) -> PlanSession {
         session(day, "hills", "Hill repeats", StructuredWorkout(name: "\(reps) × 60 s uphill",
             blocks: [wu(), WorkoutBlock(reps, [WorkoutStep(.work, seconds: 60, target: StepTarget(effort: "strong uphill, tall posture, quick arms"), label: "Uphill"),
                                                WorkoutStep(.recovery, seconds: 90, target: StepTarget(effort: "jog or walk back down"), label: "Down")]), cd()],
             purpose: "Strength in disguise: hills build power and resilience with less pounding than speed on the flat."))
     }
 
-    func tempo(day: Int, minutes: Double) -> PlanSession {
+    public func tempo(day: Int, minutes: Double) -> PlanSession {
         let m = (minutes / 5).rounded() * 5
         let blocks: [WorkoutBlock] = m >= 24
             ? [wu(), WorkoutBlock(Int(m / 10), [WorkoutStep(.work, seconds: 600, target: pace(p.threshold, effort: "comfortably hard"), label: "Tempo"),
@@ -436,7 +591,7 @@ struct Workouts {
             blocks: blocks, purpose: "Threshold pace: you could speak a few words, not sentences. It raises the speed you can hold for a long time."))
     }
 
-    func intervals(day: Int, step: Int) -> PlanSession {
+    public func intervals(day: Int, step: Int) -> PlanSession {
         guard p.intervalsAllowed else { return tempo(day: day, minutes: 20) }
         let short = goal == .fiveK || goal == .tenK
         let meters = short ? 800.0 : 1000.0
@@ -447,9 +602,12 @@ struct Workouts {
             purpose: "VO₂ max work: hard repeats with full jog recoveries. Even pacing beats a fast first rep."))
     }
 
-    func racePace(day: Int, step: Int) -> PlanSession {
+    /// Race pace (s/km): the runner's goal time when they set one, else today's prediction.
+    func goalPace(_ d: Double) -> Double { options.goalTimeS.map { $0 / (d / 1000) } ?? p.race(d) }
+
+    public func racePace(day: Int, step: Int) -> PlanSession {
         guard let d = goal.distanceM else { return tempo(day: day, minutes: 20) }
-        let rp = p.race(d)
+        let rp = goalPace(d)
         let (reps, meters): (Int, Double) = {
             switch goal {
             case .fiveK: return (min(6, 4 + step), 1000)
@@ -464,7 +622,7 @@ struct Workouts {
             purpose: "Rehearse the race: the pace you will hold on the day, until it feels familiar."))
     }
 
-    func timeTrial(day: Int) -> PlanSession {
+    public func timeTrial(day: Int) -> PlanSession {
         session(day, "time_trial", "5K time trial", StructuredWorkout(name: "5K time trial",
             blocks: [wu(), WorkoutBlock(4, [WorkoutStep(.work, seconds: 20, target: StepTarget(effort: "stride"), label: "Stride"),
                                             WorkoutStep(.recovery, seconds: 40, label: "Walk")]),
@@ -481,11 +639,107 @@ struct Workouts {
     }
 
     func race(day: Int, meters: Double) -> PlanSession {
-        let rp = p.race(meters)
+        let rp = goalPace(meters)
         return session(day, "race", "Race day: \(goal.label)", StructuredWorkout(name: goal.label,
             blocks: [WorkoutBlock(1, [WorkoutStep(.work, meters: meters, target: pace(rp, spread: 3, effort: "start a touch slower than this"), label: "Race")])],
-            purpose: "Predicted \(TrainingPaces.clock(rp * meters / 1000)). Start easier than feels right; the second half is where races are won."))
+            purpose: (options.goalTimeS != nil ? "Goal" : "Predicted") + " \(TrainingPaces.clock(rp * meters / 1000)). Start easier than feels right; the second half is where races are won."))
+    }
+
+    public func cross(day: Int, minutes: Double) -> PlanSession {
+        PlanSession(day: day, title: "Cross-training", type: "cross", minutes: minutes.rounded(),
+                    structure: "Bike, swim, elliptical or a brisk hike at an easy, Zone 2 effort: fitness for the heart without the pounding.",
+                    hrCeilingBpm: easyTop)
+    }
+
+    public func rest(day: Int) -> PlanSession {
+        PlanSession(day: day, title: "Rest", type: "rest", structure: "Rest is when the training turns into fitness. A walk is fine.")
+    }
+
+    /// A session the runner asked to leave out becomes the nearest thing they are happy with; nil
+    /// when nothing hard is wanted that day (the easy runs then fill it).
+    func substitute(_ s: PlanSession, day: Int, km: Double, step: Int) -> PlanSession? {
+        var t = s
+        var guardCount = 0
+        while options.avoid.contains(t.type), guardCount < 6 {
+            guardCount += 1
+            switch t.type {
+            case "hills": t = strides(day: day, km: max(4, km * 0.15))
+            case "intervals": t = tempo(day: day, minutes: 20)
+            case "race_pace": t = options.avoid.contains("threshold") ? strides(day: day, km: max(4, km * 0.15)) : tempo(day: day, minutes: 25)
+            case "threshold": t = options.avoid.contains("hills") ? strides(day: day, km: max(4, km * 0.15)) : hills(day: day, reps: min(10, 6 + step))
+            case "time_trial": t = tempo(day: day, minutes: 20)
+            default: return nil                                   // strides left out: an easy day
+            }
+        }
+        return options.avoid.contains(t.type) ? nil : t
+    }
+
+    /// The same session, cut to fit `minutes`.
+    public func fit(_ s: PlanSession, minutes: Double) -> PlanSession {
+        let slow = options.walkBreaks ? 1.08 : 1.0
+        // Rounded down to the half kilometre, so the session fits rather than nearly fits.
+        func km(_ mins: Double) -> Double { max(1.5, ((mins * 60 / (p.easy * slow)) * 2).rounded(.down) / 2) }
+        let warmCool = 3.5 * p.easy / 60                               // the warm-up and cool-down, minutes
+        let stridesTime = 8.0
+        switch s.type {
+        case "easy": return easy(day: s.day, km: km(minutes))
+        case "long": return long(day: s.day, km: km(minutes))
+        case "threshold" where minutes - warmCool >= 12:
+            return tempo(day: s.day, minutes: ((minutes - warmCool - 2) / 5).rounded(.down) * 5)
+        default:
+            return minutes >= stridesTime + 18 ? strides(day: s.day, km: km(minutes - stridesTime)) : easy(day: s.day, km: km(minutes))
+        }
+    }
+
+    /// Everything the runner could put on a day instead: shorter, longer, easier, another kind.
+    public func alternatives(for s: PlanSession?, day: Int) -> [PlanSession] {
+        var out: [PlanSession] = []
+        let km = s?.km ?? 5
+        if let s, ["easy", "long"].contains(s.type) {
+            out.append(s.type == "easy" ? easy(day: day, km: km * 0.75) : long(day: day, km: km * 0.8))
+            out.append(s.type == "easy" ? easy(day: day, km: km * 1.25) : long(day: day, km: min(goal.longRunCapKm, km * 1.15)))
+        }
+        out.append(easy(day: day, km: s?.type == "long" ? km * 0.6 : max(3, km * 0.8)))
+        out.append(long(day: day, km: max(km, 8)))
+        out.append(strides(day: day, km: 5))
+        out.append(hills(day: day, reps: 8))
+        out.append(tempo(day: day, minutes: 20))
+        if p.intervalsAllowed { out.append(intervals(day: day, step: 1)) }
+        if goal.distanceM != nil { out.append(racePace(day: day, step: 1)) }
+        out.append(timeTrial(day: day))
+        out.append(cross(day: day, minutes: 40))
+        out.append(PlanSession(day: day, title: "Strength", type: "strength", minutes: 30,
+                               structure: "Squats, lunges, calf raises, single-leg balance, planks: two or three rounds."))
+        out.append(rest(day: day))
+        // Not the same thing twice, and not what is already there.
+        var seen = Set<String>()
+        return out.filter { o in
+            let key = o.displayName(miles: false)
+            guard key != s?.displayName(miles: false), !seen.contains(key) else { return false }
+            seen.insert(key); return true
+        }
+    }
+
+    /// Readiness says go easier: the gentler version of today, with why. Nil when today stands.
+    public func easier(_ s: PlanSession, band: ReadinessBand) -> (session: PlanSession, why: String)? {
+        switch band {
+        case .strained where s.isRun:
+            return (cross(day: s.day, minutes: 25).with(title: "Easy walk or rest", type: "rest"),
+                    "Readiness is strained: today is for recovering. Walk, or rest; the plan carries on tomorrow.")
+        case .suppressed where s.isQuality:
+            return (easy(day: s.day, km: max(3, (s.minutes ?? 40) * 60 / p.easy * 0.8)),
+                    "Readiness is low: keep the time on your feet, drop the intensity. The hard session can wait.")
+        case .suppressed where s.type == "long":
+            return (long(day: s.day, km: max(5, (s.km ?? 10) * 0.75)), "Readiness is low: a shorter long run today.")
+        default: return nil
+        }
     }
 
     private func fmt(_ km: Double) -> String { km == km.rounded() ? String(Int(km)) : String(format: "%.1f", km) }
+}
+
+extension PlanSession {
+    func with(title: String, type: String) -> PlanSession {
+        var s = self; s.title = title; s.type = type; s.workout = nil; return s
+    }
 }
