@@ -3,6 +3,7 @@
 // watch's messages, which wake the app in the background, keep it current.
 
 import ActivityKit
+import CoachCore
 import Foundation
 
 @MainActor
