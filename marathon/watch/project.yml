@@ -33,9 +33,11 @@ targets:
       - path: App/Sources
       - path: App/Resources
       - path: Shared
+      - path: Live/LiveRunAttributes.swift
     dependencies:
       - package: CoachCore
       - target: PaceCoachWatch
+      - target: ZoneTwoLive
     info:
       path: App/Info.plist
       properties:
@@ -51,6 +53,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSHealthShareUsageDescription: "Zone Two reads your overnight HRV, resting heart rate and sleep to judge morning readiness, your cardio fitness, and runs other apps saved, so every run counts in your training load."
         NSHealthUpdateUsageDescription: "Zone Two opens runs on your watch, which saves them as workouts in Health."
+        NSSupportsLiveActivities: true
     entitlements:
       path: App/App.entitlements
       properties:
@@ -64,6 +67,27 @@ targets:
     scheme:
       testTargets:
         - PaceCoachTests
+
+  # The run on the lock screen and in the Dynamic Island (ActivityKit), fed by the watch through the app.
+  ZoneTwoLive:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Live
+      - path: Shared/Theme.swift
+    info:
+      path: Live/Info.plist
+      properties:
+        CFBundleDisplayName: "Zone Two"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dgkenn.pacecoach.live
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
 
   PaceCoachTests:
     type: bundle.unit-test

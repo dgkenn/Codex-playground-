@@ -27,7 +27,8 @@ permissions:
 
 env:
   BUNDLE_ID: com.dgkenn.pacecoach
-  WATCH_BUNDLE_ID: "com.dgkenn.pacecoach.watchkitapp"
+  # Every bundle ID besides the app: the watch app and the Live Activity widget extension.
+  WATCH_BUNDLE_ID: "com.dgkenn.pacecoach.watchkitapp com.dgkenn.pacecoach.live"
   CAPABILITIES: "HealthKit"
 
 defaults:

@@ -16,3 +16,4 @@ ci-out/
 .DS_Store
 xcuserdata/
 .swiftpm/
+Live/Info.plist

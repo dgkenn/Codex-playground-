@@ -98,6 +98,22 @@ final class Connectivity: NSObject, ObservableObject, WCSessionDelegate {
         for s in Sessions.store.all() { sendSession(at: Sessions.store.url(for: s)) }
     }
 
+    /// Watch → iPhone during a run: the state for the lock-screen Live Activity. Only while the
+    /// phone is reachable; a missed one is harmless, the next comes in seconds.
+    func sendLive(_ m: [String: Any]) {
+        guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
+        WCSession.default.sendMessage(m, replyHandler: nil, errorHandler: nil)
+    }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        #if os(iOS)
+        let kind = message["kind"] as? String
+        if kind == "live" || kind == "live-end" {
+            DispatchQueue.main.async { LiveRun.receive(message, miles: CoachStore.shared.miles) }
+        }
+        #endif
+    }
+
     // MARK: - WCSessionDelegate
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {

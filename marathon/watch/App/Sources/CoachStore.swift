@@ -10,7 +10,7 @@ final class CoachStore: ObservableObject {
     static let shared = CoachStore()
 
     @Published private(set) var book: CoachBook
-    @Published private(set) var runs: [CompactSession] = []
+    @Published var runs: [CompactSession] = []
     @Published private(set) var latest: CoachRecord?
     @Published private(set) var healthStatus = "not read yet"
     /// Apple's cardio fitness (VO2 max) and one-minute cardio recovery, read from Health.

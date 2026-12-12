@@ -129,6 +129,12 @@ struct TodayView: View {
                         Task {
                             let err = await coach.startOnWatch()
                             starting = false
+                            if err == nil {
+                                let pl = coach.outgoingPlan
+                                LiveRun.start(.init(phase: pl.warmupMin > 0 ? "warmup" : "run", rep: pl.warmupMin > 0 ? 0 : 1, reps: pl.reps,
+                                                    blockEnds: Date().addingTimeInterval(pl.warmupMin > 0 ? pl.warmupMin * 60 : pl.runMin * 60),
+                                                    hr: nil, distanceM: 0, ceiling: Int(pl.ceilingBpm), floor: Int(pl.floorBpm), miles: coach.miles))
+                            }
                             startMessage = err ?? "Zone Two is opening on your watch with \(coach.outgoingPlan.summary). Tap Start there."
                         }
                     } label: {

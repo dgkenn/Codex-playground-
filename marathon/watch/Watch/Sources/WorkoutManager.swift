@@ -284,6 +284,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         if let pct = fusion.bandPct { coach.note(t, "heart rate from the armband \(pct)% of the time, the wrist the rest") }
         let result = coach.finish(t: t)
         self.coach = nil
+        if !AppInfo.isDemo { Connectivity.shared.sendLive(["kind": "live-end"]) }
         stopSensors()
         session?.end()
         let route = routeBuilder
@@ -387,6 +388,25 @@ final class WorkoutManager: NSObject, ObservableObject {
         home = coach.home
         gradePct = coach.currentGrade.map { Int(($0 * 100).rounded()) }
         refreshDisplay()
+        pushLive(coach, force: coach.phase != lastLivePhase)
+    }
+
+    private var lastLiveAt = Date.distantPast
+    private var lastLivePhase: BlockPhase?
+
+    /// The run's state for the iPhone's lock screen (Live Activity): every 5 s, and at once on a change of phase.
+    private func pushLive(_ coach: RunCoach, force: Bool) {
+        guard !AppInfo.isDemo, force || Date().timeIntervalSince(lastLiveAt) >= 5 else { return }
+        lastLiveAt = Date(); lastLivePhase = coach.phase
+        let p = coach.plan
+        let target: Double? = coach.phase == .run ? p.runMin * 60 : coach.phase == .walk ? p.walkMin * 60 : coach.phase == .warmup ? p.warmupMin * 60 : nil
+        var m: [String: Any] = [
+            "kind": "live", "phase": paused ? "paused" : coach.phase.rawValue, "rep": coach.rep, "reps": p.reps,
+            "distanceM": distanceM, "ceiling": Int(p.ceilingBpm), "floor": Int(p.floorBpm),
+        ]
+        if let target, !paused { m["blockEnds"] = Date().addingTimeInterval(max(0, target - coach.phaseElapsed)).timeIntervalSince1970 }
+        if let hr = heartRate { m["hr"] = Int(hr) }
+        Connectivity.shared.sendLive(m)
     }
 
     func refreshDisplay() {
