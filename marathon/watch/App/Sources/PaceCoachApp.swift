@@ -160,7 +160,7 @@ enum DemoData {
         for s in 0...2400 {
             let run = coach.phase == .run
             hr = run ? min(160 - 6 * fitness, 128 + coach.phaseElapsed / (8 + 3 * fitness)) : max(112, hr - 0.4 - 0.2 * fitness)
-            dist += run ? 2.15 + 0.2 * fitness : 1.5
+            dist += run ? 2.1 + 0.4 * fitness : 1.5
             let a = dist / 4000 * 2 * Double.pi
             coach.location(t: Double(s), lat: 42.3290 + 0.004 * sin(a), lon: -71.0500 + 0.006 * cos(a))
             _ = coach.tick(t: Double(s), hr: hr, distanceM: dist, altitudeM: 4 + 3 * sin(dist / 180))
