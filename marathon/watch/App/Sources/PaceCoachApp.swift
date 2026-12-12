@@ -74,12 +74,9 @@ struct ContentView: View {
         .task {
             if ProcessInfo.processInfo.arguments.contains("--summary"), let s = coach.runs.first { newRun = NewRun(session: s) }
         }
-        .sheet(item: $newRun) { r in
-            NavigationStack {
-                RunDetailView(session: r.session)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { newRun = nil } } }
-            }
-            .environmentObject(coach)
+        .fullScreenCover(item: $newRun) { r in
+            RunDetailView(session: r.session, presented: true)
+                .environmentObject(coach)
         }
     }
 }

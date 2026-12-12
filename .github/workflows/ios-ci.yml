@@ -91,7 +91,7 @@ jobs:
         env:
           SHOTS_WATCH: ${{ contains(github.event.head_commit.message, '[shots-watch]') && '1' || '0' }}
           # extra launch arguments: [shots-progress] / [shots-plan] open that tab; [shots-onboarding] shows onboarding
-          SHOTS_ARGS: ${{ contains(github.event.head_commit.message, '[shots-progress]') && '--tab=progress' || contains(github.event.head_commit.message, '[shots-plan]') && '--tab=plan' || contains(github.event.head_commit.message, '[shots-onboarding]') && '--onboarding' || contains(github.event.head_commit.message, '[shots-limits]') && '--tab=more --screen=limits' || contains(github.event.head_commit.message, '[shots-summary]') && '--summary' || '' }}
+          SHOTS_ARGS: ${{ contains(github.event.head_commit.message, '[shots-progress]') && '--tab=progress' || contains(github.event.head_commit.message, '[shots-plan]') && '--tab=plan' || contains(github.event.head_commit.message, '[shots-onboarding]') && '--onboarding' || contains(github.event.head_commit.message, '[shots-limits]') && '--tab=more --screen=limits' || contains(github.event.head_commit.message, '[shots-share]') && '--summary --share' || contains(github.event.head_commit.message, '[shots-summary]') && '--summary' || '' }}
         run: bash .github/scripts/xc.sh shots
       - uses: actions/upload-artifact@v4
         if: always()
