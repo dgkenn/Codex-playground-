@@ -183,7 +183,7 @@ struct PlanEditorView: View {
                     LabeledContent("From this week", value: "\(p.totalWeeks) weeks")
                     LabeledContent("Peak week", value: dist(weeks.dropLast().compactMap(\.km).max() ?? 0))
                     LabeledContent("Longest run", value: dist(weeks.flatMap(\.sessions).filter { $0.type == "long" }.compactMap(\.km).max() ?? 0))
-                    ForEach(p.meta?.warnings ?? [], id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange) }
+                    ForEach(p.meta?.warnings ?? [], id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Theme.caution) }
                     Button {
                         coach.adopt(preview); dismiss()
                     } label: { Label("Rebuild my plan from this week", systemImage: "heart.circle.fill").font(.headline) }
@@ -213,7 +213,7 @@ struct PlanEditorView: View {
                         Text(String(dayNames[d].prefix(2))).font(.system(size: 13, weight: .bold, design: .rounded))
                             .frame(maxWidth: .infinity, minHeight: 34)
                             .foregroundStyle(selected.contains(d) ? Theme.inkDeep : .primary)
-                            .background(Circle().fill(selected.contains(d) ? AnyShapeStyle(Theme.sunrise) : AnyShapeStyle(Color.secondary.opacity(0.12))))
+                            .background(Circle().fill(selected.contains(d) ? AnyShapeStyle(Theme.sunrise) : AnyShapeStyle(Theme.muted.opacity(0.12))))
                     }
                     .buttonStyle(.plain)
                 }
@@ -248,7 +248,7 @@ struct SessionPicker: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(s.displayName(miles: coach.miles)).foregroundStyle(.primary)
                                     Text([s.title, s.minutes.map { "~\(Int($0)) min" }].compactMap { $0 }.joined(separator: " · "))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.caption).foregroundStyle(Theme.muted)
                                 }
                             }
                         }

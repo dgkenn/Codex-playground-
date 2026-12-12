@@ -29,7 +29,7 @@ struct TodayView: View {
                     Button {
                         coach.replaceSession(phase: pos.phase, week: pos.week, day: today, with: e.session.type == "rest" ? nil : e.session)
                     } label: { Label("Swap to: \(e.session.displayName(miles: coach.miles))", systemImage: "arrow.down.heart") }
-                    Text("Or run it as planned: it's your call, and your body's.").font(.caption).foregroundStyle(.secondary)
+                    Text("Or run it as planned: it's your call, and your body's.").font(.caption).foregroundStyle(Theme.muted)
                 } header: { Text("Listen to your heart") }
             }
             Section {
@@ -37,7 +37,7 @@ struct TodayView: View {
                 if let s = coach.session(day: selected) {
                     sessionCard(s)
                 } else {
-                    Text("No plan session for this day.").foregroundStyle(.secondary)
+                    Text("No plan session for this day.").foregroundStyle(Theme.muted)
                 }
             } header: {
                 Text(weekHeader)
@@ -62,8 +62,11 @@ struct TodayView: View {
 
             if let r = coach.latest {
                 Section("Last run") {
+                    if let s = coach.runs.first(where: { $0.startedAt == r.startedAt }) {
+                        NavigationLink { RunDetailView(session: s) } label: { LastRunRow(session: s, miles: coach.miles) }
+                    }
                     Text(r.reason).font(.subheadline)
-                    Text(r.stepWhy.sentence).font(.footnote).foregroundStyle(.secondary)
+                    Text(r.stepWhy.sentence).font(.footnote).foregroundStyle(Theme.muted)
                 }
             }
 
@@ -148,7 +151,7 @@ struct TodayView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 24).fill(s?.isRun == true ? AnyShapeStyle(Theme.sunrise) : AnyShapeStyle(Theme.sand)))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(s?.isRun == true ? AnyShapeStyle(Theme.sunrise) : AnyShapeStyle(Theme.sand)))
         .padding(.horizontal, 16)
     }
 
@@ -163,7 +166,7 @@ struct TodayView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(max(0, toGo))").font(Theme.display(34, .heavy))
-                Text("days to \(meta.request.goal == .startRunning ? "the end of the plan" : "race day")").foregroundStyle(.secondary)
+                Text("days to \(meta.request.goal == .startRunning ? "the end of the plan" : "race day")").foregroundStyle(Theme.muted)
             }
             if let p = meta.paces, let d = meta.request.goal.distanceM, meta.request.recentRace != nil {
                 Text("Predicted today: \(TrainingPaces.clock(Daniels.raceSeconds(vdot: p.vdot, distanceM: d)))").font(.subheadline)
@@ -189,13 +192,13 @@ struct TodayView: View {
                         Text(dayLetters[d]).font(.caption2.weight(d == today ? .bold : .regular))
                         Image(systemName: coach.isDone(day: d) ? "checkmark.circle.fill" : (s?.symbol ?? "circle.dashed"))
                             .font(.system(size: 17))
-                            .foregroundStyle(coach.isDone(day: d) ? .green : (s?.isRun == true ? .primary : .secondary))
+                            .foregroundStyle(coach.isDone(day: d) ? Theme.good : (s?.isRun == true ? .primary : Theme.muted))
                         Text(s?.shortName ?? "—").font(.system(size: 9)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(d == selected ? Color.accentColor.opacity(0.18) : .clear))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(d == today ? Color.accentColor : .clear, lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(d == selected ? Theme.coral.opacity(0.18) : .clear))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).stroke(d == today ? Theme.coral : .clear, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -209,7 +212,7 @@ struct TodayView: View {
                 Label(s.isRunWalk ? "Run-walk: \(coach.book.rung.label)" : s.title, systemImage: s.symbol)
                     .font(.title3.bold())
                 Spacer()
-                if let m = s.minutes { Text("\(Int(m)) min").foregroundStyle(.secondary) }
+                if let m = s.minutes { Text("\(Int(m)) min").foregroundStyle(Theme.muted) }
             }
             if s.isRunWalk {
                 Text("Step \(coach.book.state.ladder.rung + 1) of \(Ladder.rungs.count) · ceiling \(Int(coach.outgoingPlan.ceilingBpm)) · walks to \(Int(coach.outgoingPlan.floorBpm)) · warm-up \(RunPlan.minutesText(coach.book.state.profile.warmupMin)) min")
@@ -257,10 +260,10 @@ struct TodayView: View {
                 if r.band != .unknown { Text("\(r.score)").font(.title2.bold().monospacedDigit()) }
             }
             Text(r.band.advice).font(.subheadline)
-            ForEach(r.reasons, id: \.self) { Text("• " + $0).font(.footnote).foregroundStyle(.secondary) }
-            if let o = r.override { Text("Because: \(o)").font(.footnote).foregroundStyle(.secondary) }
+            ForEach(r.reasons, id: \.self) { Text("• " + $0).font(.footnote).foregroundStyle(Theme.muted) }
+            if let o = r.override { Text("Because: \(o)").font(.footnote).foregroundStyle(Theme.muted) }
             Button(coach.checkedInToday ? "Update this morning's check-in" : "Morning check-in (30 s)") { showCheckIn = true }
-            Text(coach.healthStatus).font(.caption2).foregroundStyle(.secondary)
+            Text(coach.healthStatus).font(.caption2).foregroundStyle(Theme.muted)
         }
     }
 
@@ -268,12 +271,12 @@ struct TodayView: View {
         let lw = coach.book.lightWhy()
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Circle().fill(lw.light == .green ? Color.green : lw.light == .amber ? .orange : .red).frame(width: 12, height: 12)
+                Circle().fill(lw.light == .green ? Theme.good : lw.light == .amber ? Theme.caution : Theme.bad).frame(width: 12, height: 12)
                 Text(lw.light == .green ? "Fast track: one good run moves a step"
                      : lw.light == .amber ? "Steady track: two good runs in a row, six days apart"
                      : "Holding: no step up until this clears").font(.subheadline.weight(.semibold))
             }
-            ForEach(lw.why, id: \.self) { Text("• " + $0).font(.footnote).foregroundStyle(.secondary) }
+            ForEach(lw.why, id: \.self) { Text("• " + $0).font(.footnote).foregroundStyle(Theme.muted) }
         }
     }
 
@@ -287,7 +290,7 @@ struct TodayView: View {
             }
             if let d = GoalEstimate.dates(fromRung: rung) {
                 Text("Earliest, every run going well: \(d.fast.formatted(.dateTime.month(.abbreviated).day())). On the steady track: \(d.steady.formatted(.dateTime.month(.abbreviated).day())).")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Theme.muted)
             }
         }
     }
@@ -304,9 +307,9 @@ struct TodayView: View {
 
     private func bandColor(_ b: ReadinessBand) -> Color {
         switch b {
-        case .primed, .normal: return .green
-        case .suppressed: return .orange
-        case .strained: return .red
+        case .primed, .normal: return Theme.good
+        case .suppressed: return Theme.caution
+        case .strained: return Theme.bad
         case .unknown: return .secondary
         }
     }
@@ -396,5 +399,24 @@ struct NiggleSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
+    }
+}
+
+/// The last run in one line: its name, then distance, time and average heart rate.
+struct LastRunRow: View {
+    let session: CompactSession
+    let miles: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(RunLook.title(session)).font(.headline).foregroundStyle(Theme.ink)
+            HStack(spacing: 14) {
+                Text(miles ? AppInfo.fmtMiles(Double(session.stats.distanceM)) + " mi" : String(format: "%.2f km", Double(session.stats.distanceM) / 1000))
+                Text(AppInfo.fmtClock(Double(session.stats.durationS)))
+                if let h = session.stats.avgHr { Label("\(h)", systemImage: "heart.fill").foregroundStyle(Theme.coral) }
+            }
+            .font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.muted)
+        }
+        .padding(.vertical, 2)
     }
 }

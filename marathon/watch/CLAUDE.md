@@ -34,6 +34,22 @@ the repo root) before changing anything.
 - Name **Zone Two** (display name only; targets, bundle IDs and the `pacecoach-backup` format keep the old name). App Store Connect's app record name still needs changing (and a trademark/name-availability check before launch).
 - Look "Dawn", run by heart: `Shared/Theme.swift` (ink night, coral→gold sunrise heart, sand; SF Rounded titles; `.dawnList()`; `BeatingHeart`). Icon: a sunrise-gradient heart with a heartbeat line, drawn as SVG and rendered with the preinstalled Chromium (Pillow is broken in the container).
 
+## Design rules (the Appllama app-design laws, made ours; tokens in `Shared/Theme.swift`)
+- One accent, coral; the sunrise gradient is the brand heart plus one primary action per screen; gold never alone.
+- One grey family: `Theme.muted` (never `.secondary`/`.gray` on iPhone screens). Semantic colours mean state only:
+  `good`, `caution`, `bad`, `sky` (recovery, walks), `zones`. Charts: coral for the series, sky for comparison.
+- Shape lock: capsules for actions and chips, `Theme.Radius.card` 20 / `.tile` 14 / `.bar` 4, continuous corners.
+- SF Symbols only, no emoji or sparkles in chrome; numbers rounded + monospaced; one display size per screen.
+- Navigation: pushed screens keep the system back and edge swipe; full-screen after a run has an explicit Close.
+- Pre-flight before pushing UI: grep for stray `cornerRadius: <number>`, system hues and `.secondary` in App/Sources.
+- The Appllama research MCP (mcp.appllama.io) needs the athlete's Appllama account; not connected so far.
+
+## Strava
+- `StravaSync` (More → Strava): the athlete's own Strava API app (client ID + secret in the Keychain, callback
+  domain `localhost`, redirect `zonetwo://localhost`), OAuth in `webAuthenticationSession`, tokens refreshed,
+  watch runs uploaded as TCX (`StravaExport`: a lap per block, HR, GPS, cadence, power, heart-led description),
+  automatically after each run; "View on Strava" on the summary. Before launch: a small server to hold the secret.
+
 ## Shipped
 - 0.11.0, 12 Dec 2026: calmer run face (phase wash, HR that never truncates, one bottom line); strong 2× buzzes on run/walk changes, 3× at cool-down/turnaround; wrist HR fresh 10 s; out-and-back `HomeGuide` (turn soon / turn now, extra blocks included); post-run summary (`RunSummary`, map hero, heart tiles vs 5-run average, zones) shown on arrival; Sync for Claude (`DataSync`, `DataExport`, `zt`, `tools/data.sh`). Screenshot tag `[shots-summary]`.
 - 0.10.0 (47), 12 Dec 2026: personal limits (`HrLimits`: prior from age/sex/resting/ability/meds, evidence from talk tests, steady-run drift, DFA-α1 (`Dfa`, chest-strap RR via `HeartBand`), precision-weighted; ceiling = VT1 − ½ SD capped at 87% max; floor = ceiling − block rise, tuned ±2/week; daily readiness −4, luteal +2). `HeartLimitsView` (More → Heart-rate limits); onboarding asks sex/meds (new runners automatic; existing runners keep their hand-set limits until they switch). Screenshot tag `[shots-limits]`.

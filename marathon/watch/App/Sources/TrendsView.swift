@@ -34,7 +34,7 @@ struct TrendsView: View {
             if r.runs.count < 2 {
                 Section {
                     Text("Progress fills in after two runs. Import your Bluefy runs from More → Backup to start with your history.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
             switch page {
@@ -63,8 +63,8 @@ struct TrendChip: View {
             }
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill((good == true ? Color.green : good == false ? Color.orange : Color.secondary).opacity(0.18)))
-            .foregroundStyle(good == true ? Color.green : good == false ? Color.orange : Color.secondary)
+            .background(Capsule().fill((good == true ? Theme.good : good == false ? Theme.caution : Theme.muted).opacity(0.18)))
+            .foregroundStyle(good == true ? Theme.good : good == false ? Theme.caution : Theme.muted)
         }
     }
 }
@@ -90,22 +90,22 @@ struct Tile: View {
     var tint: Color = .primary
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased()).font(.caption2.weight(.semibold)).tracking(0.5).foregroundStyle(.secondary)
+            Text(title.uppercased()).font(.caption2.weight(.semibold)).tracking(0.5).foregroundStyle(Theme.muted)
             Text(value).font(.title2.bold().monospacedDigit()).foregroundStyle(tint)
                 .minimumScaleFactor(0.6).lineLimit(1)
-            if let d = detail { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+            if let d = detail { Text(d).font(.caption).foregroundStyle(Theme.muted).lineLimit(2) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Theme.card))
     }
 }
 
 private func caption(_ s: String) -> some View {
-    Text(s).font(.caption).foregroundStyle(.secondary)
+    Text(s).font(.caption).foregroundStyle(Theme.muted)
 }
 
-private let zoneColors: [Color] = [.gray.opacity(0.5), .blue, .green, .yellow, .orange, .red]
+private let zoneColors: [Color] = Theme.zones
 
 // MARK: - Fitness
 
@@ -128,11 +128,11 @@ private struct FitnessPage: View {
                 LineMark(x: .value("day", m.date, unit: .day), y: .value("beats", m.beatsPerMile!))
                     .interpolationMethod(.monotone)
                 PointMark(x: .value("day", m.date, unit: .day), y: .value("beats", m.beatsPerMile!))
-                    .foregroundStyle(m.fromWatch ? Color.accentColor : Color.purple)
+                    .foregroundStyle(m.fromWatch ? Theme.coral : Theme.sky)
             }
             .chartYScale(domain: .automatic(includesZero: false))
             .frame(height: 170)
-            caption("Beats spent per mile inside the run blocks. Lower means a stronger heart: the same running costs less. Purple points are web-app runs.")
+            caption("Beats spent per mile inside the run blocks. Lower means a stronger heart: the same running costs less. Blue points are web-app runs.")
         }
         Section {
             ChartHeader(title: "Recovery in the walks", value: r.runs.last?.hrr60.map { "\(Int($0.rounded())) bpm" },
@@ -140,7 +140,7 @@ private struct FitnessPage: View {
             Chart {
                 ForEach(r.runs.filter { $0.hrr60 != nil }) { m in
                     BarMark(x: .value("day", m.date, unit: .day), y: .value("drop", m.hrr60!))
-                        .foregroundStyle(.teal)
+                        .foregroundStyle(Theme.sky)
                 }
             }
             .frame(height: 150)
@@ -158,7 +158,7 @@ private struct FitnessPage: View {
                         .interpolationMethod(.monotone)
                     PointMark(x: .value("day", p.date, unit: .day), y: .value("VO2", p.value))
                 }
-                .foregroundStyle(.pink)
+                .foregroundStyle(Theme.coral)
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 150)
                 caption("Apple's estimate from outdoor walks and runs with the watch (ml/kg/min). It moves slowly: a point or two over a few months is real progress.")
@@ -172,7 +172,7 @@ private struct FitnessPage: View {
                     LineMark(x: .value("day", m.date, unit: .day), y: .value("W/bpm", m.wattsPerBeat!))
                     PointMark(x: .value("day", m.date, unit: .day), y: .value("W/bpm", m.wattsPerBeat!))
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.caution)
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 140)
                 caption("Running power (from the watch) per beat in the run blocks. Higher is fitter, and unlike beats per mile it is not fooled by hills, wind or GPS.")
@@ -182,8 +182,8 @@ private struct FitnessPage: View {
             Section {
                 ChartHeader(title: "Cadence in the run blocks", value: r.runs.last?.cadence.map { "\(Int($0.rounded())) spm" })
                 Chart {
-                    RuleMark(y: .value("lo", 160)).foregroundStyle(.green.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
-                    RuleMark(y: .value("hi", 180)).foregroundStyle(.green.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
+                    RuleMark(y: .value("lo", 160)).foregroundStyle(Theme.good.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
+                    RuleMark(y: .value("hi", 180)).foregroundStyle(Theme.good.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
                     ForEach(r.runs.filter { $0.cadence != nil }) { m in
                         PointMark(x: .value("day", m.date, unit: .day), y: .value("spm", m.cadence!))
                     }
@@ -208,10 +208,10 @@ private struct FitnessPage: View {
             ChartHeader(title: "Cardiac drift", value: r.runs.last?.driftPct.map { String(format: "%.0f%%", $0) },
                         trend: r.driftTrend)
             Chart {
-                RuleMark(y: .value("good", 5)).foregroundStyle(.green.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
+                RuleMark(y: .value("good", 5)).foregroundStyle(Theme.good.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
                 ForEach(r.runs.filter { $0.driftPct != nil }) { m in
                     PointMark(x: .value("day", m.date, unit: .day), y: .value("drift", m.driftPct!))
-                        .foregroundStyle(m.driftPct! <= 5 ? .green : m.driftPct! <= 10 ? .orange : .red)
+                        .foregroundStyle(m.driftPct! <= 5 ? Theme.good : m.driftPct! <= 10 ? Theme.caution : Theme.bad)
                 }
             }
             .frame(height: 140)
@@ -225,7 +225,7 @@ private struct FitnessPage: View {
                     LineMark(x: .value("day", m.date, unit: .day), y: .value("bpm", m.peakRunHr!))
                     if let c = m.ceilingBpm {
                         RuleMark(x: .value("day", m.date, unit: .day), yStart: .value("c", Double(c) - 0.5), yEnd: .value("c", Double(c) + 0.5))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.bad)
                     }
                 }
             }
@@ -237,7 +237,7 @@ private struct FitnessPage: View {
             ChartHeader(title: "Blocks run in full", value: r.runs.last?.fullBlocksPct.map { "\(Int($0.rounded()))%" })
             Chart(r.runs.filter { $0.fullBlocksPct != nil }) { m in
                 BarMark(x: .value("day", m.date, unit: .day), y: .value("%", m.fullBlocksPct!))
-                    .foregroundStyle(m.fullBlocksPct! >= 99 ? .green : .orange)
+                    .foregroundStyle(m.fullBlocksPct! >= 99 ? Theme.good : Theme.caution)
             }
             .chartYScale(domain: 0...100)
             .frame(height: 120)
@@ -260,7 +260,7 @@ private struct VolumePage: View {
                         (lastWeek.map { " · last week \($0.runningS / 60)" } ?? ""))
                 if let ratio = r.loadRatio {
                     Tile(title: "Load", value: String(format: "%.1f×", ratio), detail: ProgressReport.loadWords(ratio),
-                         tint: ratio > 1.5 ? .red : ratio > 1.3 ? .orange : ratio < 0.8 ? .blue : .green)
+                         tint: ratio > 1.5 ? Theme.bad : ratio > 1.3 ? Theme.caution : ratio < 0.8 ? Theme.sky : Theme.good)
                 } else {
                     Tile(title: "Load", value: "\(Int(r.load(days: 7).rounded()))", detail: "this week; the ratio appears after 3 weeks")
                 }
@@ -283,7 +283,7 @@ private struct VolumePage: View {
                         LineMark(x: .value("day", d.date, unit: .day), y: .value("load", d.fatigue), series: .value("s", "Fatigue"))
                             .foregroundStyle(Theme.sky.opacity(0.8)).interpolationMethod(.monotone)
                         AreaMark(x: .value("day", d.date, unit: .day), y: .value("form", d.form))
-                            .foregroundStyle((d.form >= 0 ? Color.green : Color.orange).opacity(0.18))
+                            .foregroundStyle((d.form >= 0 ? Theme.good : Theme.caution).opacity(0.18))
                     }
                 }
                 .frame(height: 180)
@@ -294,9 +294,9 @@ private struct VolumePage: View {
             ChartHeader(title: "Running per week")
             Chart(r.weeks) { w in
                 BarMark(x: .value("week", w.start, unit: .weekOfYear), y: .value("min", Double(w.runningS) / 60))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.good)
                     .annotation(position: .top) {
-                        if w.runs > 0 { Text("\(w.runs)").font(.caption2).foregroundStyle(.secondary) }
+                        if w.runs > 0 { Text("\(w.runs)").font(.caption2).foregroundStyle(Theme.muted) }
                     }
             }
             .frame(height: 170)
@@ -308,11 +308,11 @@ private struct VolumePage: View {
             Chart {
                 ForEach(r.weeks) { w in
                     BarMark(x: .value("week", w.start, unit: .weekOfYear), y: .value("load", w.trimp))
-                        .foregroundStyle(.indigo)
+                        .foregroundStyle(Theme.coral.opacity(0.85))
                 }
                 if !avg.isEmpty {
                     RuleMark(y: .value("usual", avg.reduce(0, +) / Double(avg.count)))
-                        .foregroundStyle(.secondary).lineStyle(StrokeStyle(dash: [4, 4]))
+                        .foregroundStyle(Theme.muted).lineStyle(StrokeStyle(dash: [4, 4]))
                 }
             }
             .frame(height: 150)
@@ -350,7 +350,7 @@ private struct VolumePage: View {
             ChartHeader(title: "Heart-rate signal")
             Chart(r.runs) { m in
                 BarMark(x: .value("day", m.date, unit: .day), y: .value("%", m.hrCoveragePct))
-                    .foregroundStyle(m.hrCoveragePct >= 90 ? .green : m.hrCoveragePct >= 75 ? .orange : .red)
+                    .foregroundStyle(m.hrCoveragePct >= 90 ? Theme.good : m.hrCoveragePct >= 75 ? Theme.caution : Theme.bad)
             }
             .chartYScale(domain: 0...100)
             .frame(height: 110)
@@ -367,7 +367,7 @@ private struct RecordsPage: View {
 
     var body: some View {
         Section("Personal bests") {
-            if r.records.isEmpty { Text("Records appear after your first run.").foregroundStyle(.secondary) }
+            if r.records.isEmpty { Text("Records appear after your first run.").foregroundStyle(Theme.muted) }
             ForEach(r.records) { rec in
                 let s = coach.runs.first { $0.startedAt == rec.startedAt }
                 NavigationLink {
@@ -379,7 +379,7 @@ private struct RecordsPage: View {
                             Spacer()
                             Text(rec.value).font(.body.bold().monospacedDigit())
                         }
-                        Text(DateText.day(rec.startedAt)).font(.caption).foregroundStyle(.secondary)
+                        Text(DateText.day(rec.startedAt)).font(.caption).foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -393,16 +393,16 @@ private struct RecordsPage: View {
         }
         Section("Decisions") {
             let recs = coach.book.state.records.filter { $0.stepWhy != "imported" }.reversed()
-            if recs.isEmpty { Text("Each watch run's verdict appears here.").foregroundStyle(.secondary) }
+            if recs.isEmpty { Text("Each watch run's verdict appears here.").foregroundStyle(Theme.muted) }
             ForEach(Array(recs), id: \.startedAt) { rec in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Text(DateText.day(rec.startedAt)).font(.subheadline.bold())
                         Spacer()
                         Text(rec.to > rec.from ? "up to \(Ladder.rungs[rec.to].label)" : rec.to < rec.from ? "back to \(Ladder.rungs[rec.to].label)" : rec.verdict.rawValue)
-                            .font(.caption.bold()).foregroundStyle(rec.to > rec.from ? .green : rec.to < rec.from ? .orange : .secondary)
+                            .font(.caption.bold()).foregroundStyle(rec.to > rec.from ? Theme.good : rec.to < rec.from ? Theme.caution : Theme.muted)
                     }
-                    Text(rec.stepWhy.sentence).font(.caption).foregroundStyle(.secondary)
+                    Text(rec.stepWhy.sentence).font(.caption).foregroundStyle(Theme.muted)
                 }
             }
         }

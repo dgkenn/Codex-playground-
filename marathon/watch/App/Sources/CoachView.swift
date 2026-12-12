@@ -16,19 +16,19 @@ struct CoachView: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Step \(book.state.ladder.rung + 1) of \(Ladder.rungs.count)")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(Theme.muted)
                     Text(book.rung.label).font(.largeTitle.bold())
                     Text("Ceiling \(Int(coach.outgoingPlan.ceilingBpm)) · walks down to \(Int(coach.outgoingPlan.floorBpm)) · warm-up \(RunPlan.minutesText(book.state.profile.warmupMin)) min")
                         .font(.subheadline)
                     HStack(spacing: 6) {
-                        Circle().fill(book.light() == .green ? Color.green : Color.orange).frame(width: 10, height: 10)
+                        Circle().fill(book.light() == .green ? Theme.good : Theme.caution).frame(width: 10, height: 10)
                         Text(book.light() == .green ? "Fast track: one good run moves a step"
                                                     : "Steady track: two good runs in a row")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
                     if sync.plan != coach.outgoingPlan && !AppInfo.isDemo {
                         Text("The watch has a different plan for today (\(sync.plan.summary)).")
-                            .font(.footnote).foregroundStyle(.orange)
+                            .font(.footnote).foregroundStyle(Theme.caution)
                     }
                 }
                 .padding(.vertical, 4)
@@ -37,15 +37,15 @@ struct CoachView: View {
             if let r = coach.latest {
                 Section("Last run") {
                     Label(verdictText(r), systemImage: verdictIcon(r))
-                        .foregroundStyle(r.to > r.from ? .green : r.to < r.from ? .orange : .primary)
+                        .foregroundStyle(r.to > r.from ? Theme.good : r.to < r.from ? Theme.caution : .primary)
                     Text(r.reason).font(.subheadline)
                     Text(r.stepWhy.sentence)
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Theme.muted)
                 }
             } else {
                 Section("Last run") {
                     Text("No watch runs yet. Run on the watch; it is judged here when it arrives.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
 
@@ -54,10 +54,10 @@ struct CoachView: View {
                     HStack {
                         Image(systemName: i < book.state.ladder.rung ? "checkmark.circle.fill"
                                         : i == book.state.ladder.rung ? "figure.run.circle.fill" : "circle")
-                            .foregroundStyle(i <= book.state.ladder.rung ? Color.green : Color.secondary)
+                            .foregroundStyle(i <= book.state.ladder.rung ? Theme.good : Theme.muted)
                         Text(r.label).fontWeight(i == book.state.ladder.rung ? .bold : .regular)
                         Spacer()
-                        Text("\(Int(r.totalRunMin)) min").foregroundStyle(.secondary).monospacedDigit()
+                        Text("\(Int(r.totalRunMin)) min").foregroundStyle(Theme.muted).monospacedDigit()
                     }
                 }
                 Button("Change step…") { pickStep = true }

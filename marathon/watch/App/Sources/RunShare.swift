@@ -9,7 +9,7 @@ import UIKit
 import CoachCore
 
 enum RunLook {
-    static let over = Color(red: 0.93, green: 0.2, blue: 0.45)      // #ED3373, hotter than coral
+    static let over = Theme.bad
 
     static func color(_ z: RouteZone) -> Color {
         switch z {
@@ -146,7 +146,7 @@ struct ShareCardView: View {
                 }
                 Spacer()
                 Text(([RunLook.eyebrow(session)] + [place?.uppercased()].compactMap { $0 }).joined(separator: " · "))
-                    .font(.system(size: 10, weight: .bold)).tracking(1.2).foregroundStyle(Theme.gold).lineLimit(1)
+                    .font(.system(size: 10, weight: .bold)).tracking(1.2).foregroundStyle(Theme.coral).lineLimit(1)
                 Text(RunLook.title(session)).font(Theme.display(30, .heavy)).foregroundStyle(Theme.sand)
                     .lineLimit(1).minimumScaleFactor(0.7).padding(.top, 4)
                 HStack(alignment: .top, spacing: 0) {
@@ -220,7 +220,7 @@ struct ShareRunSheet: View {
             Capsule().fill(Theme.muted.opacity(0.4)).frame(width: 40, height: 5).padding(.top, 10)
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
                     .shadow(color: .black.opacity(0.3), radius: 24, y: 12)
                     .padding(.horizontal, 36)
                 ShareLink(item: Image(uiImage: image), preview: SharePreview(title, image: Image(uiImage: image))) {

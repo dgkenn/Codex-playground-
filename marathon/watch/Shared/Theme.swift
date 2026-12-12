@@ -1,6 +1,12 @@
 // Zone Two's look: "Dawn", run by heart. A deep ink-blue night, a coral-to-gold sunrise heart for
-// the one thing that matters on a screen, soft sand for text on dark. Numbers in SF Rounded. Semantic
-// colours (green, amber, red) stay separate from the brand accent.
+// the one thing that matters on a screen, soft sand for text on dark. Numbers in SF Rounded.
+// The rules (Appllama's anti-slop laws, made ours):
+// - One accent: coral. The sunrise gradient is the brand heart and one primary action per screen;
+//   gold never appears on its own.
+// - One grey family: `muted` (cool ink), never system .secondary/.gray in app screens.
+// - Semantic colours (`good`, `caution`, `bad`, `sky` for recovery/walks, `zones`) mean state only.
+// - Shape: capsules for actions and chips, `Radius.card` / `.tile` / `.bar`, always continuous.
+// - Numbers that count are rounded and monospaced; one display size per screen.
 
 import SwiftUI
 #if canImport(UIKit)
@@ -14,6 +20,20 @@ enum Theme {
     static let inkDeep = Color(red: 0.055, green: 0.086, blue: 0.188)    // #0E1630
     static let inkHigh = Color(red: 0.157, green: 0.212, blue: 0.416)    // #28366A
     static let sky = Color(red: 0.49, green: 0.66, blue: 1.0)            // Zone 2 blue
+
+    // Semantic colours: state, never decoration, and never the accent's job.
+    static let good = Color(red: 0.18, green: 0.75, blue: 0.54)          // #2FBF8A
+    static let caution = Color(red: 0.95, green: 0.66, blue: 0.23)       // #F2A93B
+    static let bad = Color(red: 0.93, green: 0.2, blue: 0.45)            // #ED3373
+    /// Heart-rate zones, below Z1 to Z5.
+    static let zones: [Color] = [Color(white: 0.6).opacity(0.5), sky, good, caution, coral, bad]
+
+    /// The shape rule: actions and chips are capsules; cards 20; tiles and inner panels 14; bars 4.
+    enum Radius {
+        static let card: CGFloat = 20
+        static let tile: CGFloat = 14
+        static let bar: CGFloat = 4
+    }
 
     static let sunrise = LinearGradient(colors: [gold, coral], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let night = LinearGradient(colors: [inkDeep, inkHigh], startPoint: .top, endPoint: .bottom)

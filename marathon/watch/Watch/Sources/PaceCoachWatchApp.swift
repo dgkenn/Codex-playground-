@@ -109,7 +109,7 @@ struct StartView: View {
                     NavigationLink("Plan") { PlanEditView() }
                     NavigationLink("Runs & diagnostics") { WatchDiagnosticsView() }
                     if let m = workout.message {
-                        Text(m).font(.caption2).foregroundStyle(.red)
+                        Text(m).font(.caption2).foregroundStyle(Theme.bad)
                     }
                 }
             }
@@ -172,12 +172,12 @@ struct RatingView: View {
                     HStack {
                         ForEach(TalkAnswer.allCases, id: \.self) { a in
                             Button(Self.talkWord(a)) { talk = a }
-                                .tint(talk == a ? .green : .gray)
+                                .tint(talk == a ? Theme.good : .gray)
                         }
                     }
                 }
                 Button("Save") { workout.finishRating(Effort(rpe: rpe, talk: talk)) }
-                    .tint(.green)
+                    .tint(Theme.good)
                 Button("Skip") { workout.finishRating(nil) }
                     .font(.footnote)
             }
@@ -244,7 +244,7 @@ struct SensorView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(.headline)
                         Text(band.state).font(.caption2).foregroundStyle(.secondary)
-                        if let b = band.bpm { Text("\(Int(b)) bpm").font(.title3.bold()).foregroundStyle(.red) }
+                        if let b = band.bpm { Text("\(Int(b)) bpm").font(.title3.bold()).foregroundStyle(Theme.coral) }
                     }
                     Button(testing ? "Stop test" : "Test the link") {
                         testing.toggle()

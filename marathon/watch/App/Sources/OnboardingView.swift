@@ -121,8 +121,8 @@ struct OnboardingView: View {
                     .foregroundStyle(selected ? Theme.coral : Theme.sand.opacity(0.4)).font(.title3)
             }
             .padding(16)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.sand.opacity(selected ? 0.14 : 0.06)))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? Theme.coral : .clear, lineWidth: 1.5))
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Theme.sand.opacity(selected ? 0.14 : 0.06)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).stroke(selected ? Theme.coral : .clear, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
     }
@@ -131,7 +131,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 12) { c() }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.sand.opacity(0.07)))
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Theme.sand.opacity(0.07)))
     }
 
     // MARK: - pages
@@ -204,7 +204,7 @@ struct OnboardingView: View {
                     if raceSeconds > 0 {
                         let v = Daniels.vdot(distanceM: raceDistance, seconds: raceSeconds)
                         Text(String(format: "Fitness score %.0f. Your training paces come from this.", v))
-                            .font(.footnote).foregroundStyle(Theme.gold)
+                            .font(.footnote).foregroundStyle(Theme.caution)
                     }
                 } else {
                     Text("No problem: a 5K time trial early on sets your paces.").font(.footnote).foregroundStyle(Theme.sand.opacity(0.7))
@@ -389,7 +389,7 @@ struct OnboardingView: View {
             }
         }
         ForEach(meta.warnings, id: \.self) { w in
-            card { Label(w, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.gold).font(.subheadline) }
+            card { Label(w, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.caution).font(.subheadline) }
         }
         if let first = p.phases.first?.weeks.first {
             card {

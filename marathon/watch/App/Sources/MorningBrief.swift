@@ -104,7 +104,7 @@ struct MorningBriefSettings: View {
                             MorningBrief.reschedule(coach)
                         }
                 }
-                if let n = note { Text(n).font(.footnote).foregroundStyle(.orange) }
+                if let n = note { Text(n).font(.footnote).foregroundStyle(Theme.caution) }
             }
             Section(footer: Text("Running workouts that other apps and watches save to Apple Health (Workout, Garmin Connect, Strava, Polar Flow, Coros, Fitbit…) come in by themselves, so load and progress count every run. They do not move the ladder.")) {
                 Toggle("Bring in runs from other apps", isOn: $autoImport)

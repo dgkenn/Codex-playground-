@@ -26,7 +26,7 @@ struct PaceCoachApp: App {
             ContentView()
                 .environmentObject(sync)
                 .environmentObject(coach)
-                .onChange(of: sync.sessionsChanged) { coach.reload(); DataSync.shared.sync(coach, force: true) }
+                .onChange(of: sync.sessionsChanged) { coach.reload(); DataSync.shared.sync(coach, force: true); StravaSync.shared.uploadPending(coach) }
                 .onChange(of: sync.logsChanged) { DataSync.shared.sync(coach, force: true) }
                 .onChange(of: scenePhase) { _, p in if p == .active { DataSync.shared.sync(coach) } }
         }
@@ -92,7 +92,7 @@ struct RunsView: View {
             if coach.runs.isEmpty {
                 Section {
                     Text("No runs yet. Start one on the watch; it arrives here when you finish rating it (keep the phone nearby).")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
             ForEach(coach.runs, id: \.startedAt) { s in
@@ -136,23 +136,23 @@ struct RunRow: View {
                 Spacer()
                 if let r = record {
                     Image(systemName: r.to > r.from ? "arrow.up.circle.fill" : r.to < r.from ? "arrow.down.circle" : "equal.circle")
-                        .foregroundStyle(r.to > r.from ? .green : r.to < r.from ? .orange : .secondary)
+                        .foregroundStyle(r.to > r.from ? Theme.good : r.to < r.from ? Theme.caution : Theme.muted)
                 }
             }
             HStack(spacing: 4) {
                 Image(systemName: session.fromWatch ? "applewatch" : session.fromHealth ? "heart.text.square" : "iphone")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
                 Text(session.title).font(.subheadline)
             }
             if let hb = session.stats.hrBlocks {
                 Text("\(hb.blocksFull)/\(hb.runBlocks) blocks full · \(hb.runningS / 60) min running · "
                      + "\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi"
                      + (hb.peakRunHr.map { " · peak \($0)" } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
             } else if session.fromHealth {
                 Text("\(AppInfo.fmtMiles(Double(session.stats.distanceM))) mi · \((session.stats.runningS ?? 0) / 60) min running"
                      + (session.stats.avgHr.map { " · avg \($0)" } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
             }
         }
     }

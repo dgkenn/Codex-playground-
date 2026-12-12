@@ -23,6 +23,7 @@ struct MoreView: View {
                 NavigationLink { MorningBriefSettings() } label: { Label("Morning brief and runs from other apps", systemImage: "bell.badge") }
                 NavigationLink { BackupView() } label: { Label("Backup, restore and import", systemImage: "externaldrive") }
                 NavigationLink { DataSyncView() } label: { Label("Sync for Claude", systemImage: "arrow.triangle.2.circlepath.icloud") }
+                NavigationLink { StravaView() } label: { Label("Strava", systemImage: "arrow.up.forward.app") }
                 NavigationLink { DiagnosticsView() } label: { Label("Diagnostics", systemImage: "stethoscope") }
             }
             Section {
@@ -96,10 +97,10 @@ struct NigglesView: View {
                 }
             }
             Section("Log") {
-                if coach.book.state.pain.isEmpty { Text("Nothing logged.").foregroundStyle(.secondary) }
+                if coach.book.state.pain.isEmpty { Text("Nothing logged.").foregroundStyle(Theme.muted) }
                 ForEach(coach.book.state.pain.reversed(), id: \.id) { e in
                     HStack {
-                        Text(e.day).monospacedDigit().foregroundStyle(.secondary)
+                        Text(e.day).monospacedDigit().foregroundStyle(Theme.muted)
                         Text(e.site)
                         Spacer()
                         Text("\(e.level)/10\(e.focal ? " · focal" : "")")
@@ -124,7 +125,7 @@ struct NigglesView: View {
     }
 
     private func verdictColor(_ v: PainVerdict) -> Color {
-        v == .watch ? .secondary : v == .holdVolume ? .orange : .red
+        v == .watch ? Theme.muted : v == .holdVolume ? Theme.caution : Theme.bad
     }
 }
 
@@ -143,7 +144,7 @@ struct ReadinessHistoryView: View {
                           n.sleepMin.map { String(format: "sleep %.1f h", $0 / 60) },
                           n.soreness.map { "sore \($0)" }, n.fatigue.map { "tired \($0)" }, n.stress.map { "stress \($0)" },
                           n.illness ? "ill" : nil].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -205,12 +206,12 @@ struct BackupView: View {
             if let m = message { Section { Text(m) } }
             Section(header: Text("Automatic backups"),
                     footer: Text("Saved on this iPhone every day the app is used, after each run and before every import, newest 20 kept. Also in the Files app: On My iPhone → Zone Two → Backups.")) {
-                if coach.backups.isEmpty { Text("None yet: the first is made when there is a run to keep.").foregroundStyle(.secondary) }
+                if coach.backups.isEmpty { Text("None yet: the first is made when there is a run to keep.").foregroundStyle(Theme.muted) }
                 ForEach(coach.backups, id: \.self) { url in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Self.label(url)).font(.subheadline)
-                            Text(Self.detail(url)).font(.caption).foregroundStyle(.secondary)
+                            Text(Self.detail(url)).font(.caption).foregroundStyle(Theme.muted)
                         }
                         Spacer()
                         ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }.buttonStyle(.borderless)

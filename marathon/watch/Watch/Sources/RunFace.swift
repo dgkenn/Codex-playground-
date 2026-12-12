@@ -32,12 +32,12 @@ struct RunView: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if workout.phase == .warmup && !workout.paused {
-                Button("Skip warm-up") { workout.skipWarmup() }.tint(.green)
+                Button("Skip warm-up") { workout.skipWarmup() }.tint(Theme.good)
             }
             Button(workout.paused ? "Resume" : "Pause") { workout.togglePause() }
-                .tint(.yellow)
+                .tint(Theme.caution)
             Button("End run", role: .destructive) { confirmEnd = true }
-                .tint(.red)
+                .tint(Theme.bad)
         }
         .alert("End this run?", isPresented: $confirmEnd) {
             Button("End", role: .destructive) { workout.end() }
@@ -49,20 +49,20 @@ struct RunView: View {
 enum FacePalette {
     static func tone(_ t: RunDisplay.Tone) -> Color {
         switch t {
-        case .run: return Color(red: 0.20, green: 0.90, blue: 0.45)
-        case .walk: return Color(red: 0.25, green: 0.70, blue: 1.00)
-        case .warmup: return Color(red: 1.00, green: 0.62, blue: 0.20)
+        case .run: return Theme.good
+        case .walk: return Theme.sky
+        case .warmup: return Theme.caution
         case .cooldown: return Color(red: 0.55, green: 0.55, blue: 1.00)
-        case .paused: return Color.yellow
+        case .paused: return Theme.caution
         }
     }
 
     static func zone(_ z: HrZone) -> Color {
         switch z {
-        case .recovered: return Color(red: 0.35, green: 0.75, blue: 1.00)
+        case .recovered: return Theme.sky
         case .steady: return .white
-        case .near: return Color(red: 1.00, green: 0.62, blue: 0.20)
-        case .over: return Color(red: 1.00, green: 0.30, blue: 0.30)
+        case .near: return Theme.caution
+        case .over: return Theme.bad
         case .unknown: return .gray
         }
     }
@@ -179,7 +179,7 @@ struct RunFace: View {
 
     private func metricRow(left: (String, String), right: (String, String), w: CGFloat, accent: Bool) -> some View {
         HStack(alignment: .lastTextBaseline) {
-            metric(left.0, unit: left.1, w: w, color: accent ? Color(red: 1, green: 0.55, blue: 0.35) : .white)
+            metric(left.0, unit: left.1, w: w, color: accent ? Theme.coral : .white)
             Spacer()
             metric(right.0, unit: right.1, w: w, color: .white)
         }
@@ -258,8 +258,8 @@ struct ZoneGauge: View {
                     .fill(LinearGradient(stops: [
                         .init(color: FacePalette.zone(.recovered), location: 0),
                         .init(color: FacePalette.zone(.recovered), location: Double(x(floor) / g.size.width)),
-                        .init(color: Color(red: 0.20, green: 0.90, blue: 0.45), location: Double(x(floor + 4) / g.size.width)),
-                        .init(color: Color(red: 0.20, green: 0.90, blue: 0.45), location: Double(x(ceiling - 6) / g.size.width)),
+                        .init(color: Theme.good, location: Double(x(floor + 4) / g.size.width)),
+                        .init(color: Theme.good, location: Double(x(ceiling - 6) / g.size.width)),
                         .init(color: FacePalette.zone(.near), location: Double(x(ceiling - 3) / g.size.width)),
                         .init(color: FacePalette.zone(.over), location: Double(x(ceiling) / g.size.width)),
                         .init(color: FacePalette.zone(.over), location: 1),

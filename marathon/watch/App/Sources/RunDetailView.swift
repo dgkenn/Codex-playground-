@@ -13,6 +13,7 @@ import CoachCore
 struct RunDetailView: View {
     @EnvironmentObject var coach: CoachStore
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var strava = StravaSync.shared
     let session: CompactSession
     /// Shown full screen straight after a run: a close button instead of back.
     var presented = false
@@ -79,6 +80,7 @@ struct RunDetailView: View {
                     }
                     paceCard
                     blocksCard
+                    stravaRow
                     decisionCard
                     logCard
                     claudeCard
@@ -88,8 +90,19 @@ struct RunDetailView: View {
         }
         .background(Theme.ground.ignoresSafeArea())
         .ignoresSafeArea(edges: .top)
-        .overlay(alignment: .top) { floatingButtons }
-        .toolbar(.hidden, for: .navigationBar)
+        // Pushed from Runs: the system back button and edge swipe stay; shown after a run: Close.
+        .overlay(alignment: .top) { if presented { floatingButtons } }
+        .toolbar(presented ? .hidden : .automatic, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !presented {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { sharing = true } label: { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+                }
+            }
+        }
+        .sensoryFeedback(.success, trigger: presented && shareImage != nil)
         .task { place = await RunLook.place(coords.first) }
         .task(id: place) {
             shareImage = await RunShare.image(session, summary: sum, place: place, miles: coach.miles)
@@ -105,10 +118,8 @@ struct RunDetailView: View {
 
     private var floatingButtons: some View {
         HStack {
-            Button { dismiss() } label: {
-                Image(systemName: presented ? "xmark" : "chevron.left")
-            }
-            .accessibilityLabel(presented ? "Close" : "Back")
+            Button { dismiss() } label: { Image(systemName: "xmark") }
+                .accessibilityLabel("Close")
             Spacer()
             Button { sharing = true } label: { Image(systemName: "square.and.arrow.up") }
                 .accessibilityLabel("Share")
@@ -162,6 +173,7 @@ struct RunDetailView: View {
                     Circle().fill(Theme.inkDeep).frame(width: 9, height: 9)
                         .padding(4).background(Circle().fill(.white)).shadow(radius: 2)
                 }
+                .annotationTitles(.hidden)
             }
             if let b = coords.last {
                 Annotation("Finish", coordinate: b, anchor: .center) {
@@ -169,9 +181,9 @@ struct RunDetailView: View {
                         .frame(width: 24, height: 24).background(Circle().fill(Theme.sunrise))
                         .overlay(Circle().stroke(.white, lineWidth: 2)).shadow(color: Theme.coral.opacity(0.5), radius: 6)
                 }
+                .annotationTitles(.hidden)
             }
         }
-        .annotationTitles(.hidden)
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
     }
@@ -239,7 +251,7 @@ struct RunDetailView: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 Image(systemName: "heart.fill").foregroundStyle(Theme.sunrise).symbolEffect(.pulse, options: .repeating)
-                Text("YOUR HEART").font(.caption.weight(.heavy)).tracking(1.4).foregroundStyle(Theme.gold)
+                Text("YOUR HEART").font(.caption.weight(.heavy)).tracking(1.4).foregroundStyle(Theme.coral)
             }
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -270,8 +282,8 @@ struct RunDetailView: View {
             }
         }
         .padding(20)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.night))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Theme.sand.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.night))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).stroke(Theme.sand.opacity(0.06)))
         .environment(\.colorScheme, .dark)
     }
 
@@ -340,7 +352,7 @@ struct RunDetailView: View {
         Card("What stood out") {
             ForEach(story, id: \.self) { line in
                 HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "sparkle").foregroundStyle(Theme.coral).padding(.top, 2)
+                    Image(systemName: "arrow.up.heart.fill").foregroundStyle(Theme.coral).padding(.top, 2)
                     Text(line).font(.subheadline).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -355,7 +367,7 @@ struct RunDetailView: View {
                     ForEach(0..<6, id: \.self) { z in
                         let share = Double(m.zoneS[z]) / Double(total)
                         if share > 0 {
-                            RoundedRectangle(cornerRadius: 5).fill(Self.zoneColors[z])
+                            RoundedRectangle(cornerRadius: Theme.Radius.bar, style: .continuous).fill(Self.zoneColors[z])
                                 .frame(width: max(4, g.size.width * share - 3))
                         }
                     }
@@ -374,7 +386,7 @@ struct RunDetailView: View {
         }
     }
 
-    static let zoneColors: [Color] = [Theme.muted.opacity(0.5), Theme.sky, .green, Theme.gold, Theme.coral, RunLook.over]
+    static let zoneColors: [Color] = Theme.zones
 
     // MARK: - the rest
 
@@ -403,7 +415,7 @@ struct RunDetailView: View {
                     Chart(altPoints) { p in
                         AreaMark(x: .value("min", p.t), y: .value("m", p.v))
                             .interpolationMethod(.monotone)
-                            .foregroundStyle(LinearGradient(colors: [Theme.gold.opacity(0.5), Theme.gold.opacity(0.05)], startPoint: .top, endPoint: .bottom))
+                            .foregroundStyle(LinearGradient(colors: [Theme.muted.opacity(0.4), Theme.muted.opacity(0.04)], startPoint: .top, endPoint: .bottom))
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .chartXAxis(.hidden)
@@ -464,6 +476,24 @@ struct RunDetailView: View {
         }
     }
 
+    @ViewBuilder
+    private var stravaRow: some View {
+        if let url = strava.activityURL(session) {
+            Link(destination: url) {
+                Label("View on Strava", systemImage: "arrow.up.right.square")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(StravaView.orange)
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
+            }
+        } else if strava.connected, session.fromWatch {
+            Button { Task { await strava.upload(session) } } label: {
+                Label(strava.busy ? "Sending to Strava…" : "Send to Strava", systemImage: "arrow.up.forward.app")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(StravaView.orange)
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
+            }
+            .buttonStyle(.plain).disabled(strava.busy)
+        }
+    }
+
     private var claudeCard: some View {
         Button {
             UIPasteboard.general.string = session.json()
@@ -506,7 +536,7 @@ struct Card<Content: View>: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.card))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.card))
     }
 }
 
@@ -564,7 +594,7 @@ struct DeltaChip: View {
     }
 
     private var color: Color {
-        better == true ? Theme.coral : better == false ? .orange : (onDark ? Theme.sand.opacity(0.7) : Theme.muted)
+        better == true ? Theme.coral : better == false ? Theme.caution : (onDark ? Theme.sand.opacity(0.7) : Theme.muted)
     }
 }
 
@@ -588,7 +618,7 @@ struct HeartTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.card))
     }
 
     private var accent: Color { ["avgHr", "maxHr", "hrr", "bpm"].contains(metric.key) ? Theme.coral : Theme.ink }

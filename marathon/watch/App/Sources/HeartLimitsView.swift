@@ -24,7 +24,7 @@ struct HeartLimitsView: View {
                         Stepper("Ceiling \(Int(p.ceilingBaseBpm))", value: $p.ceilingBaseBpm, in: 120...195)
                         Stepper("Floor \(Int(p.floorBpm))", value: $p.floorBpm, in: 90...170)
                         Text("Your estimate says \(Int(e.ceiling)). Talk-test answers still nudge a hand-set ceiling.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
                 } footer: {
                     Text(p.limitsAuto ? "Recomputed after every run; the floor moves at most 2 bpm a week, from how your walks go."
@@ -43,7 +43,7 @@ struct HeartLimitsView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(o.note.sentence).font(.subheadline)
                                     Text("\(o.at.formatted(date: .abbreviated, time: .omitted)) · points to \(Int(o.bpm.rounded())) ±\(Int(o.sd))")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.caption).foregroundStyle(Theme.muted)
                                 }
                             }
                         }
@@ -60,7 +60,7 @@ struct HeartLimitsView: View {
                     if p.trackCycle, let s = p.lastPeriodStart {
                         Text("Last period started \(s.formatted(date: .abbreviated, time: .omitted))" +
                              (HrLimits.isLuteal(lastPeriodStart: s) ? ": luteal phase, ceiling +2 today." : "."))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
                 }
             } header: { Text("About you") } footer: {
@@ -68,7 +68,7 @@ struct HeartLimitsView: View {
             }
             Section {
                 Text("Most accurate: a chest strap that sends beat-to-beat intervals (Polar H10, Garmin HRM). Choose it on the watch under Heart-rate sensor and every run measures your threshold directly.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Theme.muted)
             }
             Section {
                 Button("Save") {
@@ -110,7 +110,7 @@ struct HeartLimitsView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22).fill(Theme.night))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.night))
         .padding(.horizontal, 16)
     }
 

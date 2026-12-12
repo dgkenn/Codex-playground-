@@ -68,7 +68,7 @@ struct BuiltPlanView: View {
                         VStack(spacing: 2) {
                             Text("Week \(h.abs) · \(ph.label)").font(Theme.display(17, .bold))
                             Text(monday.formatted(.dateTime.month(.abbreviated).day()) + (w.km.map { " · " + dist($0) } ?? "") + (w.cutback == true ? " · lighter" : ""))
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(Theme.muted)
                         }
                         Spacer()
                         Button { offset += 1 } label: { Image(systemName: "chevron.right") }.disabled(h.abs >= plan.totalWeeks)
@@ -96,7 +96,7 @@ struct BuiltPlanView: View {
                         .swipeActions(edge: .trailing) {
                             Button(coach.isSkipped(phase: h.phase, week: h.week, day: s.day) ? "Unskip" : "Skip") {
                                 coach.toggleSkip(phase: h.phase, week: h.week, day: s.day)
-                            }.tint(.gray)
+                            }.tint(Theme.muted)
                         }
                     }
                     ForEach((0..<7).filter { d in !w.sessions.contains { $0.day == d } }, id: \.self) { d in
@@ -120,7 +120,7 @@ struct BuiltPlanView: View {
                             }
                         } label: { Label(sending ? "Sending…" : "Send this week to Apple Watch", systemImage: "applewatch.and.arrow.forward") }
                             .disabled(sending)
-                        if let m = message { Text(m).font(.footnote).foregroundStyle(.secondary) }
+                        if let m = message { Text(m).font(.footnote).foregroundStyle(Theme.muted) }
                     }
                 }
                 if let paces = meta.paces { pacesSection(paces) }
@@ -160,12 +160,12 @@ struct BuiltPlanView: View {
             .foregroundStyle(Theme.sand)
             Text(meta.raceDate.formatted(date: .complete, time: .omitted)).font(.subheadline).foregroundStyle(Theme.sand.opacity(0.75))
             ProgressView(value: Double(coach.absoluteWeek(coach.position.phase, coach.position.week)), total: Double(plan.totalWeeks))
-                .tint(Theme.gold)
+                .tint(Theme.coral)
             Text("Week \(coach.absoluteWeek(coach.position.phase, coach.position.week)) of \(plan.totalWeeks)").font(.caption).foregroundStyle(Theme.sand.opacity(0.75))
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22).fill(Theme.night))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.night))
         .overlay(alignment: .topTrailing) {
             Image(systemName: "heart.fill").font(.system(size: 34)).foregroundStyle(Theme.sunrise).padding(18)
         }
@@ -192,7 +192,7 @@ struct BuiltPlanView: View {
             LabeledContent("Tempo", value: TrainingPaces.text(p.threshold, miles: coach.miles))
             if p.intervalsAllowed { LabeledContent("Intervals", value: TrainingPaces.text(p.interval, miles: coach.miles)) }
             ForEach(p.predictions) { r in
-                LabeledContent(r.name, value: TrainingPaces.clock(r.seconds)).foregroundStyle(.secondary)
+                LabeledContent(r.name, value: TrainingPaces.clock(r.seconds)).foregroundStyle(Theme.muted)
             }
         } header: {
             Text("Your paces and predictions")
@@ -214,20 +214,20 @@ struct SessionRow: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(spacing: 0) {
-                Text(date.formatted(.dateTime.weekday(.abbreviated)).uppercased()).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                Text(date.formatted(.dateTime.weekday(.abbreviated)).uppercased()).font(.caption2.weight(.bold)).foregroundStyle(Theme.muted)
                 Text(date.formatted(.dateTime.day())).font(Theme.display(20, .bold))
             }
             .frame(width: 42)
             .foregroundStyle(Calendar.current.isDateInToday(date) ? Theme.coral : .primary)
             ZStack {
-                Circle().fill(session.isRun ? AnyShapeStyle(Theme.sunrise) : AnyShapeStyle(Color.secondary.opacity(0.15))).frame(width: 34, height: 34)
+                Circle().fill(session.isRun ? AnyShapeStyle(Theme.sunrise) : AnyShapeStyle(Theme.muted.opacity(0.15))).frame(width: 34, height: 34)
                 Image(systemName: done ? "checkmark" : session.symbol).font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(session.isRun ? Theme.inkDeep : .secondary)
+                    .foregroundStyle(session.isRun ? Theme.inkDeep : Theme.muted)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.isRunWalk ? "Run-walk: \(coach.book.rung.label)" : session.displayName(miles: coach.miles))
                     .font(.body.weight(.semibold)).strikethrough(skipped)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(detail).font(.caption).foregroundStyle(Theme.muted)
             }
             Spacer()
         }
@@ -257,7 +257,7 @@ struct WorkoutDetailView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(date.formatted(.dateTime.weekday(.wide).month().day()).uppercased()).font(.caption.weight(.bold)).tracking(1).foregroundStyle(Theme.coral)
                     Text(session.isRunWalk ? "Run-walk: \(coach.book.rung.label)" : session.displayName(miles: coach.miles)).font(Theme.display(26, .heavy))
-                    if let p = session.workout?.purpose ?? session.structure { Text(p).font(.subheadline).foregroundStyle(.secondary) }
+                    if let p = session.workout?.purpose ?? session.structure { Text(p).font(.subheadline).foregroundStyle(Theme.muted) }
                     HStack(spacing: 18) {
                         if let m = session.minutes { metric("\(Int(m))", "min") }
                         if let k = session.km, !session.isRunWalk { metric(coach.miles ? String(format: "%.1f", k / 1.609344) : String(format: "%.1f", k), coach.miles ? "mi" : "km") }
@@ -271,7 +271,7 @@ struct WorkoutDetailView: View {
                 Section("Your step") {
                     Text(coach.outgoingPlan.summary)
                     Text("Run blocks end at your ceiling or the clock; walks end when heart rate settles. Start it from Today → Start on watch.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Theme.muted)
                 }
             }
             if let w = session.workout {
@@ -296,7 +296,7 @@ struct WorkoutDetailView: View {
                                 await MainActor.run { message = sent ? "On your Apple Watch: Workout app → scroll to Custom, on \(date.formatted(.dateTime.weekday(.wide)))." : "Allow Zone Two to add workouts to the Workout app, then try again." }
                             }
                         } label: { Label("Send to Apple Watch", systemImage: "applewatch.and.arrow.forward") }
-                        if let m = message { Text(m).font(.footnote).foregroundStyle(.secondary) }
+                        if let m = message { Text(m).font(.footnote).foregroundStyle(Theme.muted) }
                     } footer: {
                         Text("The watch's Workout app guides each step and taps you when you drift off pace or heart rate. The run comes back into Zone Two from Health.")
                     }
@@ -332,13 +332,13 @@ struct WorkoutDetailView: View {
     private func metric(_ v: String, _ unit: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(v).font(Theme.display(22, .bold))
-            Text(unit.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text(unit.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(Theme.muted)
         }
     }
 
     private func stepRow(_ st: CoachCore.WorkoutStep) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            RoundedRectangle(cornerRadius: 2).fill(color(st.kind)).frame(width: 4)
+            RoundedRectangle(cornerRadius: Theme.Radius.bar, style: .continuous).fill(color(st.kind)).frame(width: 4)
             Text(st.text(miles: coach.miles)).font(.subheadline)
         }
     }
@@ -347,8 +347,8 @@ struct WorkoutDetailView: View {
         switch k {
         case .work: return Theme.coral
         case .recovery: return Theme.sky
-        case .warmup, .cooldown: return Theme.gold
-        case .steady: return .green
+        case .warmup, .cooldown: return Theme.sky
+        case .steady: return Theme.good
         }
     }
 }
@@ -379,7 +379,7 @@ struct FitnessResultSheet: View {
                 }
                 Button("Update my paces") { result = coach.updateFitness(RecentRace(distanceM: distance, seconds: secs)) }
                     .disabled(secs <= 0)
-                if let r = result { Text(r).foregroundStyle(.secondary) }
+                if let r = result { Text(r).foregroundStyle(Theme.muted) }
             }
             .navigationTitle("A recent result")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -402,7 +402,7 @@ struct EnginePlanView: View {
                         Text("A goal, a date, your days: Zone Two builds it and adapts it.").font(.subheadline).foregroundStyle(Theme.sand.opacity(0.8))
                     }
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(Theme.night))
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.night))
                 }
                 .buttonStyle(.plain)
             }
@@ -417,28 +417,28 @@ struct EnginePlanView: View {
                         VStack {
                             Text(plan.phase(p.phase)?.label ?? p.phase).font(.headline)
                             Text("Week \(p.week) of \(plan.phase(p.phase)?.weeks.count ?? 0)" + (w.cutback == true ? " · cutback" : ""))
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(Theme.muted)
                         }
                         Spacer()
                         Button { coach.nextWeek() } label: { Image(systemName: "chevron.right") }
                     }
                     .buttonStyle(.borderless)
                     if let f = w.focus { Text(f).font(.subheadline) }
-                    ForEach(w.notes ?? [], id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                    ForEach(w.notes ?? [], id: \.self) { Text($0).font(.footnote).foregroundStyle(Theme.muted) }
                 }
                 Section("This week") {
                     ForEach(w.sessions, id: \.day) { s in
                         NavigationLink { SessionDetail(session: s, dayName: days[s.day]) } label: {
                             HStack {
                                 Image(systemName: coach.isDone(day: s.day) ? "checkmark.circle.fill" : s.symbol)
-                                    .foregroundStyle(coach.isDone(day: s.day) ? .green : .accentColor)
+                                    .foregroundStyle(coach.isDone(day: s.day) ? Theme.good : Theme.coral)
                                     .frame(width: 26)
                                 VStack(alignment: .leading) {
-                                    Text(days[s.day]).font(.caption).foregroundStyle(.secondary)
+                                    Text(days[s.day]).font(.caption).foregroundStyle(Theme.muted)
                                     Text(s.isRunWalk ? "Run-walk: \(coach.book.rung.label)" : s.title)
                                 }
                                 Spacer()
-                                if let m = s.minutes { Text("\(Int(m)) min").foregroundStyle(.secondary).monospacedDigit() }
+                                if let m = s.minutes { Text("\(Int(m)) min").foregroundStyle(Theme.muted).monospacedDigit() }
                             }
                         }
                     }
@@ -448,7 +448,7 @@ struct EnginePlanView: View {
                     NavigationLink("The whole plan") { PhasesView() }
                 }
             } else {
-                Text("The plan could not be read.").foregroundStyle(.secondary)
+                Text("The plan could not be read.").foregroundStyle(Theme.muted)
             }
         }
         .dawnList()
@@ -471,7 +471,7 @@ struct SessionDetail: View {
                 if session.isRunWalk {
                     LabeledContent("Your step", value: coach.book.plan.summary)
                     Text("Run/walk days run your ladder step, which moves on evidence; the plan's text was written in advance.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Theme.muted)
                 }
             }
             if let st = session.structure, !st.isEmpty {
@@ -494,17 +494,17 @@ struct PhasesView: View {
         List {
             ForEach(coach.plan?.phases ?? [], id: \.phase) { ph in
                 Section {
-                    if let g = ph.gateNote { Text(g).font(.footnote).foregroundStyle(.secondary) }
+                    if let g = ph.gateNote { Text(g).font(.footnote).foregroundStyle(Theme.muted) }
                     ForEach(Array(ph.weeks.enumerated()), id: \.offset) { i, w in
                         NavigationLink {
                             WeekDetail(phase: ph, index: i)
                         } label: {
                             HStack {
                                 Text("Week \(i + 1)").fontWeight(coach.position.phase == ph.phase && coach.position.week == i + 1 ? .bold : .regular)
-                                if w.cutback == true { Text("cutback").font(.caption).foregroundStyle(.secondary) }
+                                if w.cutback == true { Text("cutback").font(.caption).foregroundStyle(Theme.muted) }
                                 Spacer()
                                 if coach.position.phase == ph.phase && coach.position.week == i + 1 {
-                                    Text("now").font(.caption.bold()).foregroundStyle(.green)
+                                    Text("now").font(.caption.bold()).foregroundStyle(Theme.good)
                                 }
                             }
                         }
@@ -531,11 +531,11 @@ struct WeekDetail: View {
             Section("Sessions") {
                 ForEach(w.sessions, id: \.day) { s in
                     HStack {
-                        Text(days[s.day]).frame(width: 36, alignment: .leading).foregroundStyle(.secondary)
+                        Text(days[s.day]).frame(width: 36, alignment: .leading).foregroundStyle(Theme.muted)
                         Image(systemName: s.symbol).frame(width: 24)
                         Text(s.title)
                         Spacer()
-                        if let m = s.minutes { Text("\(Int(m))′").foregroundStyle(.secondary) }
+                        if let m = s.minutes { Text("\(Int(m))′").foregroundStyle(Theme.muted) }
                     }
                 }
             }
