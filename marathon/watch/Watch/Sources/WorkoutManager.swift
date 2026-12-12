@@ -87,6 +87,12 @@ final class WorkoutManager: NSObject, ObservableObject {
 
     func requestAuthorization() {
         guard !AppInfo.isDemo, HKHealthStore.isHealthDataAvailable() else { return }
+        // Motion & Fitness (barometer hills, step rate): ask now, on the start screen, not mid-run.
+        if CMMotionActivityManager.authorizationStatus() == .notDetermined, CMPedometer.isStepCountingAvailable() {
+            pedometer.queryPedometerData(from: Date().addingTimeInterval(-60), to: Date()) { _, error in
+                if let error { DiagnosticsLog.shared.record("motion", "permission ask: \(error.localizedDescription)") }
+            }
+        }
         let read: Set<HKObjectType> = [
             HKQuantityType(.heartRate),
             HKQuantityType(.distanceWalkingRunning),
@@ -180,6 +186,7 @@ final class WorkoutManager: NSObject, ObservableObject {
     }
 
     private func startSensors() {
+        guard !AppInfo.isDemo else { return }
         if CMAltimeter.isRelativeAltitudeAvailable() {
             altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, error in
                 if let data { self?.altitudeM = data.relativeAltitude.doubleValue }

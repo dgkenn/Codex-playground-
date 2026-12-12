@@ -204,6 +204,9 @@ for size in sorted(by_size):
     xcrun simctl boot "$udid" >/dev/null 2>&1 || true
     xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
     if xcrun simctl install "$udid" "$wapp"; then
+      # The first launch after install is slow: wake the app once before shooting.
+      xcrun simctl launch "$udid" "$wbid" --demo "--watch=start" >/dev/null 2>&1 || true
+      sleep 8
       for scr in $screens; do
         xcrun simctl terminate "$udid" "$wbid" >/dev/null 2>&1 || true
         xcrun simctl launch "$udid" "$wbid" --demo "--watch=$scr" >/dev/null 2>&1 || true
