@@ -35,6 +35,7 @@ the repo root) before changing anything.
 - Look "Dawn", run by heart: `Shared/Theme.swift` (ink night, coral→gold sunrise heart, sand; SF Rounded titles; `.dawnList()`; `BeatingHeart`). Icon: a sunrise-gradient heart with a heartbeat line, drawn as SVG and rendered with the preinstalled Chromium (Pillow is broken in the container).
 
 ## Shipped
+- 0.11.0, 12 Dec 2026: calmer run face (phase wash, HR that never truncates, one bottom line); strong 2× buzzes on run/walk changes, 3× at cool-down/turnaround; wrist HR fresh 10 s; out-and-back `HomeGuide` (turn soon / turn now, extra blocks included); post-run summary (`RunSummary`, map hero, heart tiles vs 5-run average, zones) shown on arrival; Sync for Claude (`DataSync`, `DataExport`, `zt`, `tools/data.sh`). Screenshot tag `[shots-summary]`.
 - 0.10.0 (47), 12 Dec 2026: personal limits (`HrLimits`: prior from age/sex/resting/ability/meds, evidence from talk tests, steady-run drift, DFA-α1 (`Dfa`, chest-strap RR via `HeartBand`), precision-weighted; ceiling = VT1 − ½ SD capped at 87% max; floor = ceiling − block rise, tuned ±2/week; daily readiness −4, luteal +2). `HeartLimitsView` (More → Heart-rate limits); onboarding asks sex/meds (new runners automatic; existing runners keep their hand-set limits until they switch). Screenshot tag `[shots-limits]`.
 - 0.9.0 (42), 12 Dec 2026: `PlanOptions` (every customization, all optional/back-compatible); `PlanEditorView` + `PlanOptionsForm` (rebuild from this week via `PlanBuilder.replan`); `SessionPicker` (change/resize/add any day: `Workouts.alternatives`, `TrainingPlan.replace`); holiday weeks; Not feeling 100% (`DayAdjustment`); readiness swaps (`Workouts.easier`); last-week review; fitness/fatigue/form chart; heart icon + `BeatingHeart`, tagline "Run by heart."
 - 0.8.0 (38), 12 Dec 2026: `PlanBuilder` (any goal/date/level/days/style/ambition; Daniels paces `Paces.swift`; `StructuredWorkout`); onboarding; dated Plan tab (move/skip/done, workout steps, race predictions, recalibrate); WorkoutKit (`WatchWorkouts`) to the Workout app; rebrand. Screenshot tags `[shots-plan]`, `[shots-onboarding]`.
@@ -44,6 +45,14 @@ the repo root) before changing anything.
 - 0.4.0 (18), 11 Dec 2026: Ultra run face (edge-ring interval clock, countdown, zone-coloured HR, live pace); iPhone at web parity: Today, Plan, Runs + import, Progress, More (profile, niggles, readiness from Health, backup); Start on watch.
 - 0.3.0, 11 Dec 2026: coach on the phone, voice, hills, route, ratings, charts.
 - 0.2.0 (8), 11 Dec 2026: first TestFlight upload (iPhone app + embedded watch app, HealthKit entitlement on the watch).
+
+## The athlete's data: audit and debug without pasting
+- The iPhone app (More → Sync for Claude, `DataSync`) uploads runs, `state/coach.json`, the plan, and the phone and
+  watch diagnostics logs (crashes/hangs included) to the **private** repo `dgkenn/zone-two-data`, after every run and
+  on app open (`DataExport` sets the layout; only changed files go up). Fine-grained token in the iPhone Keychain.
+- In a session: attach it (`add_repo dgkenn/zone-two-data`), then `tools/data.sh pull | runs | audit [latest|id] | state | log watch "pattern"`.
+  The audit tool is `Core/Sources/zt` (`swift run zt …`); `zt demo <dir>` writes synthetic data for testing it.
+- Never copy that data into this public repo.
 
 ## Loop
 `tools/ci.sh lint` → `tools/ci.sh core-test` → commit (tags: `[test]` `[shots]` `[shots-watch]` `[skip mac]`) → push →

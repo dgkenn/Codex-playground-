@@ -303,7 +303,10 @@ final class WorkoutManager: NSObject, ObservableObject {
         s.effort = effort
         do {
             let url = try Sessions.store.save(s)
-            if !AppInfo.isDemo { Connectivity.shared.sendSession(at: url) }
+            if !AppInfo.isDemo {
+                Connectivity.shared.sendSession(at: url)
+                Connectivity.shared.sendLog()
+            }
             Outbox.remove(url.lastPathComponent)
             DiagnosticsLog.shared.record("run", "rated rpe=\(effort?.rpe.map(String.init) ?? "-") talk=\(effort?.talk?.rawValue ?? "-"); sent")
         } catch {

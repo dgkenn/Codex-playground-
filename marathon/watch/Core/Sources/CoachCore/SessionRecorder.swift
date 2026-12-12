@@ -171,7 +171,7 @@ public final class SessionRecorder {
             title: plan.title,
             mode: "intervals",
             surface: "road",
-            notes: "Recorded by Pace Coach on the \(device). " + Self.hrNote(hrBandPct),
+            notes: "Recorded by Zone Two on the \(device). " + Self.hrNote(hrBandPct),
             stats: st,
             stepS: Self.stepS,
             t0: t0,

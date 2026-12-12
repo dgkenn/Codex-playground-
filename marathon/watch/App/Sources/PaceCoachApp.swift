@@ -9,6 +9,7 @@ import CoachCore
 struct PaceCoachApp: App {
     @StateObject private var sync = Connectivity.shared
     @StateObject private var coach = CoachStore.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -25,7 +26,9 @@ struct PaceCoachApp: App {
             ContentView()
                 .environmentObject(sync)
                 .environmentObject(coach)
-                .onChange(of: sync.sessionsChanged) { coach.reload() }
+                .onChange(of: sync.sessionsChanged) { coach.reload(); DataSync.shared.sync(coach, force: true) }
+                .onChange(of: sync.logsChanged) { DataSync.shared.sync(coach, force: true) }
+                .onChange(of: scenePhase) { _, p in if p == .active { DataSync.shared.sync(coach) } }
         }
     }
 }

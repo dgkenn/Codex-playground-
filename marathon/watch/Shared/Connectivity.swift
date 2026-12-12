@@ -82,6 +82,17 @@ final class Connectivity: NSObject, ObservableObject, WCSessionDelegate {
         DiagnosticsLog.shared.record("sync", "session queued: \(url.lastPathComponent)")
     }
 
+    /// Watch: send the diagnostics log to the iPhone (it syncs it for Claude).
+    func sendLog() {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("watch-diagnostics.log")
+        let text = DiagnosticsLog.shared.export(header: "Zone Two watch \(AppInfo.versionString)")
+        guard (try? text.write(to: url, atomically: true, encoding: .utf8)) != nil else { return }
+        WCSession.default.transferFile(url, metadata: ["kind": "log"])
+    }
+
+    @Published private(set) var logsChanged = 0
+
     /// Watch: send every stored run again (the iPhone ignores nothing; saving twice overwrites).
     func resendAll() {
         for s in Sessions.store.all() { sendSession(at: Sessions.store.url(for: s)) }
@@ -118,6 +129,16 @@ final class Connectivity: NSObject, ObservableObject, WCSessionDelegate {
 
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
         // The file is deleted when this returns: read it now.
+        #if os(iOS)
+        if file.metadata?["kind"] as? String == "log" {
+            let dest = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("watch-diagnostics.log")
+            try? FileManager.default.removeItem(at: dest)
+            try? FileManager.default.copyItem(at: file.fileURL, to: dest)
+            DiagnosticsLog.shared.record("sync", "watch log received")
+            DispatchQueue.main.async { self.logsChanged += 1 }
+            return
+        }
+        #endif
         do {
             let data = try Data(contentsOf: file.fileURL)
             let url = try Sessions.store.saveRaw(data)

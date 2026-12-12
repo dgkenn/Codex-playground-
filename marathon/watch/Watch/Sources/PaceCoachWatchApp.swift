@@ -217,6 +217,7 @@ struct WatchDiagnosticsView: View {
             Text("\(AppInfo.versionString) · \(sync.status)").font(.caption2)
             Text("\(runs) runs on the watch").font(.caption2)
             Button("Send all runs to iPhone") { sync.resendAll() }
+            Button("Send log to iPhone") { sync.sendLog() }
             ForEach(Array(lines.suffix(60).reversed().enumerated()), id: \.offset) { _, l in
                 Text(l).font(.system(size: 10, design: .monospaced))
             }

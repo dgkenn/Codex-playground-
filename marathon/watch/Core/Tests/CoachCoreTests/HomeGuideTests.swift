@@ -72,3 +72,33 @@ final class RunSummaryTests: XCTestCase {
         XCTAssertNil(first.heart.first { $0.key == "bpm" }?.better)
     }
 }
+
+final class DataExportTests: XCTestCase {
+    func testLayoutAndBlobIds() throws {
+        XCTAssertEqual(DataExport.gitBlobSha(Data("hello\n".utf8)), "ce013625030ba8dba906f756967f9e9ca394464a")
+        let c = RunCoach(plan: RunPlan(ceilingBpm: 160, floorBpm: 130, runMin: 1, reps: 2, walkMin: 1, warmupMin: 0),
+                         startedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        for t in 0...400 { _ = c.tick(t: Double(t), hr: 140, distanceM: Double(t) * 2) }
+        let s = c.finish(t: 400)
+        let files = DataExport.files(runs: [s], book: CoachBookState(), plan: nil, phoneLog: "a\nb", watchLog: "w", app: ["version": "0.11"])
+        let paths = files.map(\.path)
+        XCTAssertTrue(paths.contains(DataExport.runPath(s)))
+        XCTAssertTrue(DataExport.runPath(s).hasPrefix("runs/2027/"))
+        XCTAssertTrue(paths.contains("index.json")); XCTAssertTrue(paths.contains("state/coach.json"))
+        XCTAssertTrue(paths.contains("diagnostics/watch.log"))
+        let run = try XCTUnwrap(files.first { $0.path == DataExport.runPath(s) })
+        XCTAssertEqual(try CompactSession.decode(run.data).startedAt, s.startedAt)
+        // The coach's state reads back with ISO dates.
+        let coach = try XCTUnwrap(files.first { $0.path == "state/coach.json" })
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        XCTAssertNoThrow(try dec.decode(CoachBookState.self, from: coach.data))
+    }
+}
+
+final class SummaryFormatTests: XCTestCase {
+    func testPaceShowsPerMile() {
+        let m = SummaryMetric(key: "pace", title: "Avg pace", value: 500, average: nil, lowerIsBetter: true, format: .pace)
+        XCTAssertEqual(m.text(500, miles: true), "13:25")        // 500 s/km = 13:25/mi
+        XCTAssertEqual(m.text(500, miles: false), "8:20")
+    }
+}

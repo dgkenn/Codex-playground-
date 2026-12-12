@@ -22,6 +22,7 @@ struct MoreView: View {
             Section {
                 NavigationLink { MorningBriefSettings() } label: { Label("Morning brief and runs from other apps", systemImage: "bell.badge") }
                 NavigationLink { BackupView() } label: { Label("Backup, restore and import", systemImage: "externaldrive") }
+                NavigationLink { DataSyncView() } label: { Label("Sync for Claude", systemImage: "arrow.triangle.2.circlepath.icloud") }
                 NavigationLink { DiagnosticsView() } label: { Label("Diagnostics", systemImage: "stethoscope") }
             }
             Section {

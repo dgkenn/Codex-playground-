@@ -30,7 +30,7 @@ public struct SummaryMetric: Equatable, Sendable, Identifiable {
         switch format {
         case .miles: return miles ? String(format: "%.2f", v / 1609.344) : String(format: "%.2f", v / 1000)
         case .clock: return TrainingPaces.clock(v)
-        case .pace: return TrainingPaces.text(v / (miles ? 1.609344 : 1), miles: miles).components(separatedBy: "/")[0]
+        case .pace: return TrainingPaces.text(v, miles: miles).components(separatedBy: "/")[0]
         case .bpm: return "\(Int(v.rounded()))"
         case .percent: return "\(Int(v.rounded()))%"
         case .number: return "\(Int(v.rounded()))"

@@ -10,6 +10,8 @@ let package = Package(
     products: [.library(name: "CoachCore", targets: ["CoachCore"])],
     targets: [
         .target(name: "CoachCore"),
+        // Claude's audit tool for the synced data repository (tools/data.sh); not part of the apps.
+        .executableTarget(name: "zt", dependencies: ["CoachCore"]),
         .testTarget(name: "CoachCoreTests", dependencies: ["CoachCore"]),
     ]
 )
