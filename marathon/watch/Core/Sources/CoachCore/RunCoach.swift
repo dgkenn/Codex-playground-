@@ -16,6 +16,8 @@ public enum Cue: Equatable, Sendable {
     case easeOff(hr: Int)
     /// Running power is above what the ceiling allows, before heart rate has caught up (once a block).
     case easeOffPower(watts: Int, target: Int)
+    /// Out and back: turn now (or soon) to finish the session at the start.
+    case turnAround(soon: Bool)
     /// No heart rate for `lostAfterS`: the blocks fall back to the clock.
     case hrLost
     case hrBack
@@ -37,6 +39,9 @@ public final class RunCoach {
     private let hills = HillCues()
     private var easedThisBlock = false
     private var powerWatch: PowerWatch?
+    /// Out-and-back guidance, when the runner asked for it.
+    public var homeGuide: HomeGuide?
+    public private(set) var home: HomeGuide.Status?
     private var hrLostSaid = false
     private var lastHrT: Double?
     private var hadHr = false
@@ -140,6 +145,21 @@ public final class RunCoach {
             easedThisBlock = true
             recorder.log(t, "“Ease off a little.” power \(Int(m)) W, the ceiling allows about \(Int(pw.ceilingWatts)) W (heart rate \(reading.map { String(Int($0)) } ?? "--"))")
             cues.append(.easeOffPower(watts: Int(m), target: Int(pw.ceilingWatts)))
+        }
+
+        if var g = homeGuide {
+            let runs = blocks.blocks.filter { $0.kind == .run }, walks = blocks.blocks.filter { $0.kind == .walk }
+            let ran = runs.reduce(0) { $0 + $1.durationS } + (blocks.phase == .run ? blocks.elapsed(t) : 0)
+            let r = g.update(t: t, distanceM: distanceM, phase: blocks.phase, phaseElapsed: blocks.elapsed(t), ranS: ran,
+                             runningTargetS: plan.runningTargetS, rep: blocks.rep, plan: plan,
+                             meanWalkS: walks.isEmpty ? nil : walks.reduce(0) { $0 + $1.durationS } / Double(walks.count),
+                             meanRunS: runs.isEmpty ? nil : runs.reduce(0) { $0 + $1.durationS } / Double(runs.count))
+            homeGuide = g
+            home = r.status
+            if let c = r.cue {
+                recorder.log(t, String(format: "“%@” out %.2f km; the rest reaches %.2f km", c.spoken, r.status.out / 1000, r.status.reach / 1000))
+                cues.append(c)
+            }
         }
 
         if let a = altitudeM, let d = distanceM { grade.add(distanceM: d, altitudeM: a) }

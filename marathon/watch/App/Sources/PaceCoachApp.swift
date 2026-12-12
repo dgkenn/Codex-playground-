@@ -37,6 +37,10 @@ struct ContentView: View {
         .first { $0.hasPrefix("--tab=") }.map { String($0.dropFirst(6)) } ?? "today"
     /// First launch with nothing here yet (or `--onboarding` for screenshots): build a plan.
     @State private var onboarding = ProcessInfo.processInfo.arguments.contains("--onboarding")
+    /// A new watch run just arrived: its summary opens by itself (or `--summary` for screenshots).
+    @State private var newRun: NewRun?
+
+    struct NewRun: Identifiable { let session: CompactSession; var id: String { session.startedAt } }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -59,6 +63,20 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $onboarding, onDismiss: { UserDefaults.standard.set(true, forKey: "zonetwo.onboarded") }) {
             OnboardingView().environmentObject(coach)
+        }
+        .onChange(of: coach.latest?.startedAt) { _, new in
+            guard let new, let s = coach.runs.first(where: { $0.startedAt == new }) else { return }
+            newRun = NewRun(session: s)
+        }
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("--summary"), let s = coach.runs.first { newRun = NewRun(session: s) }
+        }
+        .sheet(item: $newRun) { r in
+            NavigationStack {
+                RunDetailView(session: r.session)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { newRun = nil } } }
+            }
+            .environmentObject(coach)
         }
     }
 }

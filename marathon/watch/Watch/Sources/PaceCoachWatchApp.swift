@@ -65,6 +65,7 @@ struct StartView: View {
     @EnvironmentObject var workout: WorkoutManager
     @EnvironmentObject var sync: Connectivity
     @State private var voiceOn = Voice.shared.enabled
+    @State private var outAndBack = WorkoutManager.outAndBack
     @ObservedObject private var band = HeartBand.shared
 
     private var stepText: String {
@@ -90,6 +91,13 @@ struct StartView: View {
                     }
                     .tint(Theme.coral)
                     Toggle("Spoken cues", isOn: $voiceOn)
+                    Toggle(isOn: $outAndBack) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Out and back")
+                            Text("Tells you when to turn for home").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: outAndBack) { WorkoutManager.outAndBack = outAndBack }
                         .onChange(of: voiceOn) { Voice.shared.enabled = voiceOn }
                     NavigationLink { SensorView() } label: {
                         VStack(alignment: .leading, spacing: 1) {

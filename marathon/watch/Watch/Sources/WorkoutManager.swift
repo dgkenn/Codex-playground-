@@ -18,7 +18,7 @@ final class WorkoutManager: NSObject, ObservableObject {
     /// The optical sensor's reporting delay the block calls allow for (hr-blocks.js lagS).
     static let sensorDelayS = 10.0
     /// A reading older than this is not today's heart rate.
-    static let freshS = 5.0
+    static let freshS = 10.0
 
     let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -51,6 +51,13 @@ final class WorkoutManager: NSObject, ObservableObject {
     /// Where the heart rate on the face came from.
     @Published var hrSource: HrSource?
     @Published var cadenceSpm: Double?
+    /// Out-and-back: how far the rest reaches, when to turn, how long home is.
+    @Published var home: HomeGuide.Status?
+    static let outAndBackKey = "zonetwo.outAndBack"
+    static var outAndBack: Bool {
+        get { UserDefaults.standard.object(forKey: outAndBackKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: outAndBackKey) }
+    }
     @Published var elapsed: Double = 0
     @Published var phase: BlockPhase = .warmup
     @Published var rep = 0
@@ -104,6 +111,8 @@ final class WorkoutManager: NSObject, ObservableObject {
         let now = Date()
         let p = plan
         coach = RunCoach(plan: p, startedAt: now, lagS: Self.sensorDelayS)
+        if Self.outAndBack { coach?.homeGuide = HomeGuide() }
+        home = nil
         startDate = now
         pausedAt = nil
         pausedTotal = 0
@@ -355,6 +364,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         phaseElapsed = coach.phaseElapsed
         distance = distanceM
         paceMps = speed
+        home = coach.home
         gradePct = coach.currentGrade.map { Int(($0 * 100).rounded()) }
         refreshDisplay()
     }
@@ -366,18 +376,29 @@ final class WorkoutManager: NSObject, ObservableObject {
                                   hr: fresh ? heartRate : nil, plan: coach.plan, paused: paused)
     }
 
+    /// Strong, unmistakable taps: the notification haptic (the watch's strongest), repeated with a
+    /// gap the wrist can count, so a run or walk change is felt mid-stride without looking.
+    static func buzz(_ times: Int, _ type: WKHapticType = .notification) {
+        for i in 0..<times {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.6) { WKInterfaceDevice.current().play(type) }
+        }
+    }
+
     private func play(_ cue: Cue) {
         let device = WKInterfaceDevice.current()
         switch cue {
         case let .run(rep, of, extra):
             banner = extra ? "Run — extra block \(rep - of)" : "Run — block \(rep) of \(of)"
-            device.play(.start)
+            Self.buzz(2)
         case let .walk(reason):
             banner = reason == "ceiling" ? "Walk — heart rate at the ceiling" : "Walk"
-            device.play(.stop)
+            Self.buzz(2)
         case .cooldown:
             banner = "Blocks done — walk to cool down, then End"
-            device.play(.success)
+            Self.buzz(3)
+        case let .turnAround(soon):
+            banner = soon ? "Turn around in about 2 minutes" : "Turn around — head home"
+            if soon { Self.buzz(1) } else { Self.buzz(3) }
         case let .easeOff(hr):
             banner = "Ease off — \(hr)"
             device.play(.directionDown)

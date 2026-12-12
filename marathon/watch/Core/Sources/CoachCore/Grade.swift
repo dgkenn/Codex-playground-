@@ -96,6 +96,8 @@ extension Cue {
             return "Ease off. Heart rate \(hr)."
         case .easeOffPower:
             return "Ease off a little. This pace will take you over the ceiling."
+        case let .turnAround(soon):
+            return soon ? "Turn around in about two minutes." : "Halfway. Turn around and head home."
         case .hrLost:
             return "Heart rate lost. Blocks on the clock."
         case .hrBack:

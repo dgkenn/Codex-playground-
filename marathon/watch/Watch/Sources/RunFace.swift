@@ -27,6 +27,10 @@ struct RunView: View {
         VStack(spacing: 8) {
             Text(AppInfo.fmtClock(workout.elapsed)).font(.system(size: 30, weight: .semibold, design: .rounded).monospacedDigit())
             Text(workout.plan.summary).font(.caption2).foregroundStyle(.secondary)
+            if let src = workout.hrSource {
+                Label(src == .band ? "Heart rate: armband" : "Heart rate: wrist", systemImage: "heart.fill")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             if workout.phase == .warmup && !workout.paused {
                 Button("Skip warm-up") { workout.skipWarmup() }.tint(.green)
             }
@@ -68,6 +72,11 @@ struct RunFace: View {
     @EnvironmentObject var workout: WorkoutManager
     @Environment(\.isLuminanceReduced) private var dim
 
+    // Three things, in order of importance, nothing else:
+    //   1. what we are doing (the whole screen is washed in its colour) and the block clock;
+    //   2. heart rate, as big as the screen allows, coloured by where it sits against the limits,
+    //      with the one limit that matters right now under it;
+    //   3. one line at the bottom: the way home on an out-and-back, else pace and distance.
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
@@ -75,58 +84,38 @@ struct RunFace: View {
                                                         hr: workout.heartRate, plan: workout.plan, paused: workout.paused)
             let tone = FacePalette.tone(d.tone)
             ZStack {
+                LinearGradient(colors: [tone.opacity(dim ? 0.10 : 0.38), .black], startPoint: .top, endPoint: .center)
+                    .ignoresSafeArea()
                 EdgeRing(progress: d.progress, color: tone, dim: dim)
 
-                VStack(alignment: .leading, spacing: 0) {
-                    // What we are doing, and where in the session.
-                    HStack(alignment: .center) {
-                        Text(d.title)
-                            .font(.system(size: w * 0.085, weight: .heavy, design: .rounded))
+                VStack(spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(phaseWord(d.tone))
+                            .font(.system(size: w * 0.13, weight: .black, design: .rounded))
                             .foregroundStyle(tone.opacity(dim ? 0.6 : 1))
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                        Spacer(minLength: 4)
-                        BlockPills(pills: d.pills, color: tone, dim: dim)
-                    }
-                    // The interval clock.
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(repText)
+                            .font(.system(size: w * 0.075, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.75))
+                        Spacer(minLength: 2)
                         Text(d.clock)
-                            .font(.system(size: w * 0.17, weight: .bold, design: .rounded).monospacedDigit())
+                            .font(.system(size: w * 0.13, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(.white.opacity(dim ? 0.7 : 1))
-                        Text(d.clockCaption)
-                            .font(.system(size: w * 0.058, weight: .medium, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2).minimumScaleFactor(0.7)
                     }
+                    .lineLimit(1).minimumScaleFactor(0.6)
+
                     Spacer(minLength: 0)
-                    // Heart rate: the number that governs the session.
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(workout.heartRate.map { String(Int($0)) } ?? "--")
-                            .font(.system(size: w * 0.36, weight: .bold, design: .rounded).width(.condensed).monospacedDigit())
-                            .foregroundStyle(FacePalette.zone(d.zone).opacity(dim ? 0.7 : 1))
-                            .contentTransition(.numericText())
-                        VStack(spacing: 0) {
-                            Image(systemName: "heart.fill")
-                                .font(.system(size: w * 0.07))
-                                .foregroundStyle(Color.red.opacity(dim ? 0.5 : 0.9))
-                            // Which sensor: the armband, or the wrist filling in.
-                            if let src = workout.hrSource {
-                                Text(src == .band ? "ARM" : "WRIST")
-                                    .font(.system(size: w * 0.042, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                        if let g = workout.gradePct, abs(g) >= 2 {
-                            Text("\(g > 0 ? "▲" : "▼")\(abs(g))%")
-                                .font(.system(size: w * 0.07, weight: .semibold, design: .rounded).monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    ZoneGauge(hr: workout.heartRate, floor: workout.plan.floorBpm, ceiling: workout.plan.ceilingBpm, dim: dim)
-                        .frame(height: w * 0.045)
-                        .padding(.top, 1)
+                    Text(workout.heartRate.map { String(Int($0)) } ?? "--")
+                        .font(.system(size: w * 0.44, weight: .bold, design: .rounded).width(.condensed).monospacedDigit())
+                        .foregroundStyle(FacePalette.zone(d.zone).opacity(dim ? 0.7 : 1))
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .frame(maxWidth: .infinity)
+                        .contentTransition(.numericText())
+                    Text(limitLine)
+                        .font(.system(size: w * 0.07, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
-                    // Pace and distance -- or, in the warm-up, the way out of it.
+
                     if workout.phase == .warmup && !workout.paused && !dim {
                         Button { workout.skipWarmup() } label: {
                             Text("Skip warm-up").font(.system(size: w * 0.075, weight: .semibold, design: .rounded))
@@ -135,29 +124,77 @@ struct RunFace: View {
                         .tint(FacePalette.tone(.run))
                         .buttonStyle(.borderedProminent)
                     } else {
-                        HStack(alignment: .lastTextBaseline) {
-                            metric(AppInfo.fmtPace(workout.paceMps), unit: "/mi", w: w)
-                            Spacer()
-                            metric(AppInfo.fmtMiles(workout.distance), unit: "mi", w: w)
-                        }
+                        bottomLine(w)
                     }
                 }
-                .padding(.horizontal, w * 0.07)
-                .padding(.top, w * 0.03)
-                .padding(.bottom, w * 0.07)   // clear of the ring in the rounded corners
+                .padding(.horizontal, w * 0.08)
+                .padding(.top, w * 0.04)
+                .padding(.bottom, w * 0.08)   // clear of the ring in the rounded corners
             }
         }
     }
 
-    private func metric(_ value: String, unit: String, w: CGFloat) -> some View {
+    private func phaseWord(_ t: RunDisplay.Tone) -> String {
+        switch t {
+        case .run: return "RUN"
+        case .walk: return "WALK"
+        case .warmup: return "WARM"
+        case .cooldown: return "DONE"
+        case .paused: return "PAUSED"
+        }
+    }
+
+    private var repText: String {
+        let reps = workout.plan.reps
+        switch workout.phase {
+        case .run: return workout.rep > reps ? "+\(workout.rep - reps)" : "\(workout.rep)/\(reps)"
+        case .walk: return "→\(min(workout.rep + 1, max(reps, workout.rep + 1)))"
+        default: return ""
+        }
+    }
+
+    private var limitLine: String {
+        let p = workout.plan
+        switch workout.phase {
+        case .run: return "ceiling \(Int(p.ceilingBpm))"
+        case .walk: return "run again at \(Int(p.floorBpm))"
+        case .warmup: return "walk · first block soon"
+        case .cooldown: return "walk it home, then End"
+        case .done: return ""
+        }
+    }
+
+    @ViewBuilder
+    private func bottomLine(_ w: CGFloat) -> some View {
+        if let h = workout.home, h.turnInS == nil {
+            metricRow(left: (fmtMin(h.remainingS), "home"), right: (AppInfo.fmtMiles(workout.distance), "mi"), w: w, accent: true)
+        } else if let h = workout.home, let s = h.turnInS, s < 600 {
+            metricRow(left: (AppInfo.fmtClock(s), "turn"), right: (AppInfo.fmtMiles(workout.distance), "mi"), w: w, accent: s < 130)
+        } else {
+            metricRow(left: (AppInfo.fmtPace(workout.paceMps), "/mi"), right: (AppInfo.fmtMiles(workout.distance), "mi"), w: w, accent: false)
+        }
+    }
+
+    private func fmtMin(_ s: Double) -> String { "\(max(1, Int((s / 60).rounded())))m" }
+
+    private func metricRow(left: (String, String), right: (String, String), w: CGFloat, accent: Bool) -> some View {
+        HStack(alignment: .lastTextBaseline) {
+            metric(left.0, unit: left.1, w: w, color: accent ? Color(red: 1, green: 0.55, blue: 0.35) : .white)
+            Spacer()
+            metric(right.0, unit: right.1, w: w, color: .white)
+        }
+    }
+
+    private func metric(_ value: String, unit: String, w: CGFloat, color: Color) -> some View {
         HStack(alignment: .lastTextBaseline, spacing: 2) {
             Text(value)
-                .font(.system(size: w * 0.115, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white.opacity(dim ? 0.7 : 1))
+                .font(.system(size: w * 0.11, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(color.opacity(dim ? 0.7 : 1))
             Text(unit)
                 .font(.system(size: w * 0.06, weight: .medium, design: .rounded))
                 .foregroundStyle(.secondary)
         }
+        .lineLimit(1).minimumScaleFactor(0.7)
     }
 }
 

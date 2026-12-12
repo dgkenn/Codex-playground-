@@ -17,7 +17,9 @@ public enum HrSource: String, Codable, Sendable {
 public final class HrFusion {
     /// A reading older than this is not current.
     public static let bandFreshS = 4.0
-    public static let wristFreshS = 5.0
+    // Apple Watch updates heart rate every 1–5 s mid-workout, longer when the arm swings hard: 10 s keeps
+    // the face from flickering to "--" between good readings.
+    public static let wristFreshS = 10.0
     /// Disagreement that counts, and for how long, before it is called.
     public static let disagreeBpm = 15.0
     public static let disagreeForS = 20.0
