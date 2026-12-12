@@ -1,4 +1,4 @@
-# Pace Coach (iPhone + Apple Watch): notes for Claude
+# Zone Two (iPhone + Apple Watch; formerly Pace Coach): notes for Claude
 
 The native companion to the web run coach in `marathon/tools` (live via Bluefy). The watch runs the
 heart-rate-governed run/walk session with taps on the wrist; the iPhone holds the plan and receives
@@ -30,7 +30,12 @@ the repo root) before changing anything.
   health data out of anything CI publishes (demo data only in screenshots; never commit a real session).
 - Branch: develop on `claude/iphone-marathon-training-app-d2xxuc`.
 
+## Brand
+- Name **Zone Two** (display name only; targets, bundle IDs and the `pacecoach-backup` format keep the old name). App Store Connect's app record name still needs changing (and a trademark/name-availability check before launch).
+- Look "Dawn": `Shared/Theme.swift` (ink night, coral→gold sunrise, sand; SF Rounded titles; `.dawnList()`); icon drawn from SVG (see git history of the icon PNGs).
+
 ## Shipped
+- 0.8.0, 12 Dec 2026: `PlanBuilder` (any goal/date/level/days/style/ambition; Daniels paces `Paces.swift`; `StructuredWorkout`); onboarding; dated Plan tab (move/skip/done, workout steps, race predictions, recalibrate); WorkoutKit (`WatchWorkouts`) to the Workout app; rebrand. Screenshot tags `[shots-plan]`, `[shots-onboarding]`.
 - 0.7.0 (31), 12 Dec 2026: power-led ease-off (`PowerGuide` fit on the iPhone → `RunPlan.ceilingWatts` → `PowerWatch` in `RunCoach`, cue `.easeOffPower`); runs from other apps via Health (`HealthImport`, `Health.externalRuns`, source "health", not judged); morning brief notifications (`Brief`, `MorningBrief`, More → Morning brief and runs from other apps).
 - 0.6.0 (28), 12 Dec 2026: Verity Sense straight to the watch (`HeartBand`, CoreBluetooth 0x180D) fused with the wrist (`HrFusion`, cadence-lock note); pace from Apple running speed → GPS Doppler → distance trace (`SpeedFilter`); cadence + running power recorded (`cad`/`pwr` arrays, stats avgCadence/avgPowerW/hrBandPct); resting HR from Health every 14 days; VO2 max + cardio recovery from Health; Progress: VO2 max, watts per beat, cadence. Not yet verified on a real watch.
 - 0.5.0 (24), 12 Dec 2026: Progress (Core `ProgressReport`: beats per mile, walk recovery, drift, pace, load ratio, zones, ladder step, HR coverage, streak, records, headlines) in Fitness / Volume / Records pages; import of the web app's export (`{exported_at, settings, sessions}`) and session lists, false starts dropped, profile taken; automatic backups in Documents/Backups (Files app), restore from More → Backup. `[shots-progress]` screenshots the Progress tab.

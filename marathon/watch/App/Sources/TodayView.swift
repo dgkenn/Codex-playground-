@@ -149,6 +149,9 @@ struct TodayView: View {
     private var weekHeader: String {
         let p = coach.position
         let label = coach.plan?.phase(p.phase)?.label ?? p.phase
+        if coach.hasBuiltPlan {
+            return "Week \(coach.absoluteWeek(p.phase, p.week)) · \(label)" + (coach.week()?.cutback == true ? " · lighter week" : "")
+        }
         return "\(label) · week \(p.week)" + (coach.week()?.cutback == true ? " · cutback" : "")
     }
 
@@ -194,7 +197,12 @@ struct TodayView: View {
                 .font(.subheadline)
             }
         }
-        if s.isRun {
+        if s.isRun, !s.isRunWalk, s.workout != nil, let plan = coach.plan, let monday = plan.weekStart(coach.position.phase, coach.position.week) {
+            NavigationLink {
+                WorkoutDetailView(session: s, phase: coach.position.phase, week: coach.position.week,
+                                  date: Calendar.current.date(byAdding: .day, value: s.day, to: monday) ?? Date())
+            } label: { Label("Steps, paces and Send to Apple Watch", systemImage: "applewatch.and.arrow.forward") }
+        } else if s.isRun {
             Button {
                 starting = true
                 Task {
