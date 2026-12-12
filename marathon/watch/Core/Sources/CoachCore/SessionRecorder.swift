@@ -26,6 +26,12 @@ public final class SessionRecorder {
     private(set) public var powerW: [Double?] = []
     /// Share of heart-rate time from the armband rather than the wrist, set before `compact`.
     public var hrBandPct: Int?
+    /// DFA-α1 windows from beat-to-beat intervals: [t, heart rate, α1].
+    private(set) public var dfaPoints: [[Double]] = []
+
+    public func dfa(t: Double, hr: Double, alpha1: Double) {
+        dfaPoints.append([t.rounded(), hr.rounded(), (alpha1 * 1000).rounded() / 1000])
+    }
     /// [t, lat, lon], one point per `routeStepS`.
     private(set) public var routePts: [(t: Int, lat: Double, lon: Double)] = []
     public static let routeStepS = 15
@@ -182,7 +188,8 @@ public final class SessionRecorder {
             alt: galt.contains { $0 != nil } ? galt : nil,
             effort: nil,
             cad: gcad.contains { $0 != nil } ? gcad : nil,
-            pwr: gpwr.contains { $0 != nil } ? gpwr : nil)
+            pwr: gpwr.contains { $0 != nil } ? gpwr : nil,
+            dfa: dfaPoints.isEmpty ? nil : dfaPoints.map { [$0[0] - Double(t0), $0[1], $0[2]] })
     }
 
     static func hrNote(_ bandPct: Int?) -> String {
@@ -335,10 +342,12 @@ public struct CompactSession: Codable, Equatable, Sendable {
     /// Steps per minute and running power (W), five-second grid like `hr` (watch runs only).
     public var cad: [Int?]? = nil
     public var pwr: [Int?]? = nil
+    /// DFA-α1 windows from a chest strap's beat-to-beat intervals: [t, heart rate, α1].
+    public var dfa: [[Double]]? = nil
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version", startedAt = "started_at", title, mode, surface, notes, stats
-        case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan, alt, effort, cad, pwr
+        case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan, alt, effort, cad, pwr, dfa
     }
 
     /// The text to paste: one line, keys in a stable order.
@@ -493,7 +502,8 @@ extension CompactSession {
             alt: (try? c.decodeIfPresent([Int?].self, forKey: .alt)) ?? nil,
             effort: (try? c.decodeIfPresent(Effort.self, forKey: .effort)) ?? nil,
             cad: c.contains(.cad) ? Self.fit(c.lenientInts(.cad), t.count) : nil,
-            pwr: c.contains(.pwr) ? Self.fit(c.lenientInts(.pwr), t.count) : nil)
+            pwr: c.contains(.pwr) ? Self.fit(c.lenientInts(.pwr), t.count) : nil,
+            dfa: (try? c.decodeIfPresent([[Double]].self, forKey: .dfa)) ?? nil)
     }
 
     /// Arrays as long as the time axis (a hand-edited or truncated file must not crash a chart).

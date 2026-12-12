@@ -80,6 +80,9 @@ public final class RunCoach {
         recorder.location(t: t, lat: lat, lon: lon)
     }
 
+    /// A DFA-α1 window from beat-to-beat intervals (chest strap).
+    public func dfa(t: Double, hr: Double, alpha1: Double) { recorder.dfa(t: t, hr: hr, alpha1: alpha1) }
+
     /// Pauses are the watch's: the coach only notes them (time while paused is not fed to it).
     public func note(_ t: Double, _ msg: String) { recorder.log(t, msg) }
 

@@ -16,14 +16,28 @@ public struct CoachProfile: Codable, Equatable, Sendable {
     public var restingHr: Double = 67
     /// When resting heart rate was last taken from Health (every 14 days); nil while it is the typed-in value.
     public var restingFromHealthAt: Date?
+    public var sex: Sex = .unspecified
+    /// Beta-blockers or anything else that mutes heart rate: talk tests lead.
+    public var heartMeds = false
+    /// Ceiling and floor from the personal estimate (HrLimits) rather than the numbers set by hand.
+    public var limitsAuto = false
+    /// The floor's learned offset (bpm) and when it last moved.
+    public var floorTune: Double = 0
+    public var floorTunedAt: Date?
+    /// Opt-in: the cycle from Health nudges the ceiling in the luteal phase.
+    public var trackCycle = false
+    public var lastPeriodStart: Date?
     public init() {}
 
-    /// Tanaka's age-predicted maximum (the web app's hrMaxFor).
-    public var hrMax: Double { (208 - 0.7 * age).rounded() }
+    /// Age-predicted maximum (Tanaka; Gulati for women; the web app's hrMaxFor for unspecified men too).
+    public var hrMax: Double { HrLimits.hrMax(age: age, sex: sex == .unspecified ? .male : sex, observed: nil).bpm }
     /// The web app's floor: 71% of the age-predicted maximum (run/walk rest_pct).
     public var suggestedFloorBpm: Double { (0.71 * hrMax).rounded() }
 
-    enum CodingKeys: String, CodingKey { case ceilingBaseBpm, ceilingSetAt, floorBpm, warmupMin, age, restingHr, restingFromHealthAt }
+    enum CodingKeys: String, CodingKey {
+        case ceilingBaseBpm, ceilingSetAt, floorBpm, warmupMin, age, restingHr, restingFromHealthAt
+        case sex, heartMeds, limitsAuto, floorTune, floorTunedAt, trackCycle, lastPeriodStart
+    }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -34,6 +48,13 @@ public struct CoachProfile: Codable, Equatable, Sendable {
         age = try c.decodeIfPresent(Double.self, forKey: .age) ?? 30
         restingHr = try c.decodeIfPresent(Double.self, forKey: .restingHr) ?? 67
         restingFromHealthAt = try c.decodeIfPresent(Date.self, forKey: .restingFromHealthAt)
+        sex = (try? c.decodeIfPresent(Sex.self, forKey: .sex)) ?? .unspecified
+        heartMeds = try c.decodeIfPresent(Bool.self, forKey: .heartMeds) ?? false
+        limitsAuto = try c.decodeIfPresent(Bool.self, forKey: .limitsAuto) ?? false
+        floorTune = try c.decodeIfPresent(Double.self, forKey: .floorTune) ?? 0
+        floorTunedAt = try c.decodeIfPresent(Date.self, forKey: .floorTunedAt)
+        trackCycle = try c.decodeIfPresent(Bool.self, forKey: .trackCycle) ?? false
+        lastPeriodStart = try c.decodeIfPresent(Date.self, forKey: .lastPeriodStart)
     }
 }
 
@@ -68,9 +89,11 @@ public struct CoachBookState: Codable, Equatable, Sendable {
     public var pain: [PainEntry] = []
     public var nights: [ReadinessNight] = []
     public var position = PlanPosition()
+    /// The personal ceiling estimate, refreshed from the runs (HrLimits).
+    public var limits: HrLimitsEstimate?
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case ladder, profile, talk, records, pain, nights, position }
+    enum CodingKeys: String, CodingKey { case ladder, profile, talk, records, pain, nights, position, limits }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -81,6 +104,7 @@ public struct CoachBookState: Codable, Equatable, Sendable {
         pain = try c.decodeIfPresent([PainEntry].self, forKey: .pain) ?? []
         nights = try c.decodeIfPresent([ReadinessNight].self, forKey: .nights) ?? []
         position = try c.decodeIfPresent(PlanPosition.self, forKey: .position) ?? PlanPosition()
+        limits = try? c.decodeIfPresent(HrLimitsEstimate.self, forKey: .limits)
     }
 }
 
@@ -91,17 +115,61 @@ public final class CoachBook {
 
     public var rung: Rung { Ladder.rungs[max(0, min(state.ladder.rung, Ladder.rungs.count - 1))] }
 
-    /// The athlete's ceiling moved by talk-test answers given since it was set, bounded.
+    /// The ceiling in force. Automatic: the personal estimate (talk tests are part of its evidence).
+    /// By hand: the athlete's own number, moved by talk-test answers given since it was set, bounded.
     public var ceilingBpm: Double {
+        if state.profile.limitsAuto, let e = state.limits { return e.ceiling }
         let answers = state.talk.filter { $0.at > state.profile.ceilingSetAt }.map(\.answer)
         return state.profile.ceilingBaseBpm + Progression.talkOffset(answers)
     }
 
+    /// The floor in force: tuned from the block length and the walks (automatic) or set by hand.
+    public var floorBpm: Double {
+        guard state.profile.limitsAuto, let e = state.limits else { return state.profile.floorBpm }
+        return HrLimits.floor(ceiling: ceilingBpm, runMin: rung.runMin, tune: state.profile.floorTune,
+                              restingHr: state.profile.restingHr, hrMax: e.hrMax)
+    }
+
+    /// Today's change to the ceiling (automatic limits only): readiness and the cycle.
+    public func dailyCeiling(now: Date = Date()) -> (delta: Double, why: String?) {
+        guard state.profile.limitsAuto else { return (0, nil) }
+        let luteal = state.profile.trackCycle && HrLimits.isLuteal(lastPeriodStart: state.profile.lastPeriodStart, now: now)
+        return HrLimits.daily(readiness: readiness(now: now).band, luteal: luteal)
+    }
+
     /// The session the watch runs next.
-    public var plan: RunPlan {
+    public var plan: RunPlan { plan(now: Date()) }
+
+    public func plan(now: Date) -> RunPlan {
         let r = rung
-        return RunPlan(ceilingBpm: ceilingBpm, floorBpm: state.profile.floorBpm, runMin: r.runMin, reps: r.reps,
+        let ceiling = ceilingBpm + dailyCeiling(now: now).delta
+        return RunPlan(ceilingBpm: ceiling, floorBpm: min(floorBpm, ceiling - 15), runMin: r.runMin, reps: r.reps,
                        walkMin: max(r.walkMin, 0.5), warmupMin: state.profile.warmupMin).clamped()
+    }
+
+    /// Re-estimate the limits from all the evidence; once a week, let the walks tune the floor.
+    /// Returns sentences for the log when something moved.
+    @discardableResult
+    public func updateLimits(sessions: [CompactSession], vdot: Double?, now: Date = Date()) -> [String] {
+        let p = state.profile
+        var notes: [String] = []
+        let obs = HrLimits.talkObservations(state.talk, sessions: sessions, fallbackAnchor: p.ceilingBaseBpm)
+            + HrLimits.driftObservations(sessions) + [HrLimits.dfaObservation(sessions)].compactMap { $0 }
+        let continuous: Double = state.ladder.rung >= GoalEstimate.goalRung ? 30 : rung.runMin
+        let e = HrLimits.estimate(age: p.age, sex: p.sex, restingHr: p.restingHr, heartMeds: p.heartMeds, vdot: vdot,
+                                  continuousMinutes: continuous, observedMax: HrLimits.observedMax(sessions),
+                                  observations: obs, now: now)
+        if let old = state.limits, old.ceiling != e.ceiling {
+            notes.append("ceiling estimate \(Int(old.ceiling)) → \(Int(e.ceiling)) (±\(Int(e.vt1Sd.rounded())))")
+        }
+        state.limits = e
+        if p.limitsAuto, p.floorTunedAt.map({ now.timeIntervalSince($0) >= 7 * 86_400 }) ?? true,
+           let t = HrLimits.floorTune(sessions.filter(\.fromWatch)) {
+            state.profile.floorTune = max(-8, min(8, p.floorTune + t.delta))
+            state.profile.floorTunedAt = now
+            notes.append("floor: " + t.why)
+        }
+        return notes
     }
 
     /// progression.js trafficLight with this app's signals. Red: a pain pattern, or readiness says
