@@ -171,7 +171,7 @@ struct OnboardingView: View {
             ForEach(RaceGoal.allCases, id: \.self) { g in
                 let suggested = setup?.insight?.suggestedGoal == g
                 choice(g.label + (suggested ? "  ·  suggested" : ""),
-                       suggested ? goalBlurb(g) + "\n" + HistoryAnalysis.goalReason(setup!.insight!) : goalBlurb(g),
+                       suggested ? goalBlurb(g) + "\n" + HistoryAnalysis.goalReason(setup!.insight!, miles: miles) : goalBlurb(g),
                        selected: goal == g) {
                     goal = g
                     if setup?.insight != nil { raceDate = suggestedDate(g) }

@@ -61,7 +61,13 @@ public enum HistoryAnalysis {
     }
 
     public static func analyze(_ all: [CompactSession], vo2max: Double? = nil, now: Date = Date(),
-                               calendar: Calendar = .current) -> HistoryInsight? {
+                               calendar: Calendar = .current, miles: Bool = false) -> HistoryInsight? {
+        let dist = { (k: Double) -> String in
+            miles ? String(format: "%.1f mi", k / 1.609344) : String(format: "%.1f km", k)
+        }
+        let perWeek = { (k: Double) -> String in
+            miles ? String(format: "%.0f mi", k / 1.609344) : String(format: "%.0f km", k)
+        }
         let since = now.addingTimeInterval(-Double(windowDays) * 86_400)
         let dated = all.compactMap { s in DateParse.iso(s.startedAt).map { (s, $0) } }
             .filter { $0.1 >= since && $0.1 <= now && $0.0.stats.durationS >= 300 }
@@ -118,7 +124,7 @@ public enum HistoryAnalysis {
         if !dated.isEmpty {
             lines.append("\(dated.count) run\(dated.count == 1 ? "" : "s") in the last \(min(weeksSeen, windowDays / 7)) weeks" +
                          (sources.isEmpty ? "." : ", from \(list(sources))."))
-            lines.append(String(format: "About %.0f km a week over %.1f runs; the longest was %.1f km (%d min).", weeklyKm, runsPerWeek, longestKm, Int(longestMin.rounded())))
+            lines.append("About \(perWeek(weeklyKm)) a week over \(String(format: "%.1f", runsPerWeek)) runs; the longest was \(dist(longestKm)) (\(Int(longestMin.rounded())) min).")
             if continuous >= 1 { lines.append("Longest stretch running without a walk: \(Int(continuous.rounded())) min.") }
         }
         if let v = vdot {
@@ -154,9 +160,10 @@ public enum HistoryAnalysis {
     }
 
     /// One line on why this goal fits.
-    public static func goalReason(_ h: HistoryInsight) -> String {
-        String(format: "Suggested from your running: %.0f km a week, longest %.0f km, %d min non-stop.",
-               h.weeklyKm, h.longestKm, Int(h.continuousMinutes.rounded()))
+    public static func goalReason(_ h: HistoryInsight, miles: Bool = false) -> String {
+        let k = miles ? 1.609344 : 1, u = miles ? "mi" : "km"
+        return String(format: "Suggested from your running: %.0f %@ a week, longest %.0f %@, %d min non-stop.",
+                      h.weeklyKm / k, u, h.longestKm / k, u, Int(h.continuousMinutes.rounded()))
     }
 
     /// Who recorded a run ("Strava", "Zone Two"…).

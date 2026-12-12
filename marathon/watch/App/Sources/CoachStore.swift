@@ -499,7 +499,7 @@ final class CoachStore: ObservableObject {
             // Screenshots: the demo runs stand in for a Health history.
             try? await Task.sleep(for: .milliseconds(600))
             return await MainActor.run {
-                HealthSetup(insight: HistoryAnalysis.analyze(runs, vo2max: 41.8), imported: nil, age: 30, sex: .male, restingHr: 58, vo2max: 41.8)
+                HealthSetup(insight: HistoryAnalysis.analyze(runs, vo2max: 41.8, miles: miles), imported: nil, age: 30, sex: .male, restingHr: 58, vo2max: 41.8)
             }
         }
         guard Health.shared.available, await Health.shared.requestAuthorization() else {
@@ -512,16 +512,17 @@ final class CoachStore: ObservableObject {
         out.age = ch.age; out.sex = ch.sex
         out.restingHr = await Health.shared.latestRestingHr()
         out.vo2max = await Health.shared.vo2Max(days: 180).last?.value
-        await MainActor.run {
+        let found = out
+        out.insight = await MainActor.run { () -> HistoryInsight? in
             var p = book.state.profile
-            if let a = out.age { p.age = a }
-            if let s = out.sex, p.sex == .unspecified { p.sex = s }
-            if let r = out.restingHr { p.restingHr = r.rounded() }
+            if let a = found.age { p.age = a }
+            if let s = found.sex, p.sex == .unspecified { p.sex = s }
+            if let r = found.restingHr { p.restingHr = r.rounded() }
             book.setProfile(p)
-            if let v = out.vo2max { vo2 = vo2.isEmpty ? [HealthPoint(date: Date(), value: v)] : vo2 }
+            if let v = found.vo2max { vo2 = vo2.isEmpty ? [HealthPoint(date: Date(), value: v)] : vo2 }
             save()
             recomputeLimits()
-            out.insight = HistoryAnalysis.analyze(runs, vo2max: out.vo2max)
+            return HistoryAnalysis.analyze(runs, vo2max: found.vo2max, miles: miles)
         }
         DiagnosticsLog.shared.record("setup", "from Health: \(out.insight?.runs ?? 0) runs, age \(out.age.map { "\(Int($0))" } ?? "-"), sex \(out.sex?.rawValue ?? "-"), resting \(out.restingHr.map { "\(Int($0))" } ?? "-"), VO2 \(out.vo2max.map { String(format: "%.1f", $0) } ?? "-"), goal \(out.insight?.suggestedGoal.rawValue ?? "-")")
         return out
