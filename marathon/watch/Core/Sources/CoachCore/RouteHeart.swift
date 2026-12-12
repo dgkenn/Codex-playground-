@@ -1,8 +1,7 @@
 // The route coloured by the heart: each stretch of the map line is "recovering" (under the floor),
 // "in your band" (floor to ceiling) or "over the ceiling", from the heart rate smoothed over about
 // 20 s at that moment. Stretches shorter than a few points fold into their neighbour so the line
-// reads as a story, not confetti. Route points are recorded about evenly in time, so point i sits
-// at i/(n-1) of the run.
+// reads as a story, not confetti. Each route point's time is recorded (older runs: spread evenly).
 
 import Foundation
 
@@ -46,9 +45,8 @@ public enum RouteHeart {
     public static func stretches(_ s: CompactSession, minPoints: Int = 4) -> [RouteStretch] {
         let n = s.route.count
         guard n >= 2 else { return [] }
-        let total = Double(s.t.last ?? s.stats.durationS)
         let zones = (0..<n).map { i in
-            zone(hr(at: total * Double(i) / Double(n - 1), s), floor: s.plan.floorBpm, ceiling: s.plan.ceilingBpm)
+            zone(hr(at: s.routeTime(i), s), floor: s.plan.floorBpm, ceiling: s.plan.ceilingBpm)
         }
         // Runs of equal zones.
         var runs: [(from: Int, to: Int, zone: RouteZone)] = []

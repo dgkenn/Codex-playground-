@@ -33,8 +33,8 @@ public final class SessionRecorder {
         dfaPoints.append([t.rounded(), hr.rounded(), (alpha1 * 1000).rounded() / 1000])
     }
     /// [t, lat, lon], one point per `routeStepS`.
-    private(set) public var routePts: [(t: Int, lat: Double, lon: Double)] = []
-    public static let routeStepS = 15
+    /// Every good GPS fix that moved a few metres, with its time (see `RouteTrace`).
+    private(set) public var routePts: [RoutePoint] = []
     public var ascentM: Double = 0
     public var descentM: Double = 0
     private(set) public var labels: [SessionLabel] = []
@@ -62,10 +62,11 @@ public final class SessionRecorder {
     }
 
     /// A GPS fix. Kept one per `routeStepS` (the route draws a map; distance comes from the watch).
-    public func location(t seconds: Double, lat: Double, lon: Double) {
-        let s = Int(seconds.rounded())
-        if let last = routePts.last, s - last.t < Self.routeStepS { return }
-        routePts.append((s, lat, lon))
+    public func location(t seconds: Double, lat: Double, lon: Double, accuracyM: Double? = nil) {
+        if let a = accuracyM, a < 0 || a > RouteTrace.maxAccuracyM { return }
+        let p = RoutePoint(t: Int(seconds.rounded()), lat: lat, lon: lon)
+        if let last = routePts.last, RouteTrace.distance(last, p) < RouteTrace.minStepM { return }
+        routePts.append(p)
     }
 
     /// Mile splits from the distance trace: when each mile was passed and how long it took.
@@ -165,6 +166,7 @@ public final class SessionRecorder {
         }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let line = RouteTrace.finish(routePts)
         return CompactSession(
             schemaVersion: 2,
             startedAt: iso.string(from: startedAt),
@@ -182,14 +184,15 @@ public final class SessionRecorder {
             grd: ggrd,
             acc: Array(repeating: nil, count: gt.count),
             labels: labels.map { SessionLabel(t: $0.t - t0, label: $0.label) },
-            route: routePts.map { [($0.lat * 1e5).rounded() / 1e5, ($0.lon * 1e5).rounded() / 1e5] },
+            route: line.map { [($0.lat * 1e6).rounded() / 1e6, ($0.lon * 1e6).rounded() / 1e6] },
             log: logLines,
             plan: plan,
             alt: galt.contains { $0 != nil } ? galt : nil,
             effort: nil,
             cad: gcad.contains { $0 != nil } ? gcad : nil,
             pwr: gpwr.contains { $0 != nil } ? gpwr : nil,
-            dfa: dfaPoints.isEmpty ? nil : dfaPoints.map { [$0[0] - Double(t0), $0[1], $0[2]] })
+            dfa: dfaPoints.isEmpty ? nil : dfaPoints.map { [$0[0] - Double(t0), $0[1], $0[2]] },
+            routeT: line.isEmpty ? nil : line.map { $0.t - t0 })
     }
 
     static func hrNote(_ bandPct: Int?) -> String {
@@ -344,10 +347,14 @@ public struct CompactSession: Codable, Equatable, Sendable {
     public var pwr: [Int?]? = nil
     /// DFA-α1 windows from a chest strap's beat-to-beat intervals: [t, heart rate, α1].
     public var dfa: [[Double]]? = nil
+    /// Seconds from the start for each route point (watch runs from 0.12 on; older runs spread the
+    /// route evenly in time instead).
+    public var routeT: [Int]? = nil
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version", startedAt = "started_at", title, mode, surface, notes, stats
         case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan, alt, effort, cad, pwr, dfa
+        case routeT = "route_t"
     }
 
     /// The text to paste: one line, keys in a stable order.
@@ -504,6 +511,15 @@ extension CompactSession {
             cad: c.contains(.cad) ? Self.fit(c.lenientInts(.cad), t.count) : nil,
             pwr: c.contains(.pwr) ? Self.fit(c.lenientInts(.pwr), t.count) : nil,
             dfa: (try? c.decodeIfPresent([[Double]].self, forKey: .dfa)) ?? nil)
+        let rt = c.lenientInts(.routeT).compactMap { $0 }
+        if !rt.isEmpty, rt.count == route.count { routeT = rt }
+    }
+
+    /// Seconds from the start for route point `i`: recorded, or spread evenly over the run.
+    public func routeTime(_ i: Int) -> Double {
+        if let rt = routeT, rt.indices.contains(i) { return Double(rt[i]) }
+        let total = Double(t.last ?? stats.durationS)
+        return route.count > 1 ? total * Double(i) / Double(route.count - 1) : 0
     }
 
     /// Arrays as long as the time axis (a hand-edited or truncated file must not crash a chart).

@@ -81,8 +81,8 @@ public final class RunCoach {
     public var currentGrade: Double? { grade.grade }
 
     /// A GPS fix, for the route.
-    public func location(t: Double, lat: Double, lon: Double) {
-        recorder.location(t: t, lat: lat, lon: lon)
+    public func location(t: Double, lat: Double, lon: Double, accuracyM: Double? = nil) {
+        recorder.location(t: t, lat: lat, lon: lon, accuracyM: accuracyM)
     }
 
     /// A DFA-α1 window from beat-to-beat intervals (chest strap).

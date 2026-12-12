@@ -475,7 +475,12 @@ extension WorkoutManager: CLLocationManagerDelegate {
         }
         DispatchQueue.main.async {
             guard let coach = self.coach, !self.paused, let last = good.last else { return }
-            coach.location(t: self.activeT(), lat: last.coordinate.latitude, lon: last.coordinate.longitude)
+            // Every fix, at its own time, so the map follows the streets (RouteTrace keeps the good ones).
+            let now = Date(), t = self.activeT()
+            for f in good {
+                coach.location(t: t - max(0, now.timeIntervalSince(f.timestamp)), lat: f.coordinate.latitude,
+                               lon: f.coordinate.longitude, accuracyM: f.horizontalAccuracy)
+            }
             self.fixes += 1
             if self.fixes == 1 { DiagnosticsLog.shared.record("gps", "first fix ±\(Int(last.horizontalAccuracy)) m") }
         }

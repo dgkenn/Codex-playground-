@@ -2,8 +2,8 @@
 // run and walk block as its own lap, heart rate, GPS, cumulative distance, cadence and power on
 // a five-second grid, plus the activity's name and a heart-led description.
 //
-// Route points carry no times of their own; they are recorded about evenly in time, so a sample at
-// t sits at t/duration along the route, interpolated between neighbours. Distance is integrated
+// Positions come from the route's own times (older runs without them: spread evenly over the run),
+// interpolated between neighbours. Distance is integrated
 // from the speed series and scaled to the run's recorded distance so Strava shows the same miles.
 
 import Foundation
@@ -53,6 +53,13 @@ public enum StravaExport {
 
     /// Position at `t` seconds, interpolated along the route.
     static func position(_ s: CompactSession, t: Double, duration: Double) -> (Double, Double)? {
+        if let rt = s.routeT, rt.count == s.route.count, rt.count >= 2, s.route.allSatisfy({ $0.count == 2 }) {
+            let r = s.route
+            guard let j = rt.firstIndex(where: { Double($0) >= t }) else { return (r[r.count - 1][0], r[r.count - 1][1]) }
+            if j == 0 { return (r[0][0], r[0][1]) }
+            let f = (t - Double(rt[j - 1])) / max(1, Double(rt[j] - rt[j - 1]))
+            return (r[j - 1][0] + (r[j][0] - r[j - 1][0]) * f, r[j - 1][1] + (r[j][1] - r[j - 1][1]) * f)
+        }
         let r = s.route.filter { $0.count == 2 }
         guard r.count >= 2, duration > 0 else { return r.first.map { ($0[0], $0[1]) } }
         let x = min(1, max(0, t / duration)) * Double(r.count - 1)
