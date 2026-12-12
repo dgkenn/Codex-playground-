@@ -62,7 +62,7 @@ public struct WorkoutStep: Codable, Equatable, Sendable {
     public func text(miles: Bool) -> String {
         var amount = ""
         if let m = meters {
-            amount = miles && m >= 1600 ? String(format: "%.1f mi", m / 1609.344)
+            amount = miles && m >= 1000 && m.truncatingRemainder(dividingBy: 200) != 0 || miles && m >= 1600 ? String(format: "%.1f mi", m / 1609.344)
                 : m >= 1000 ? String(format: m.truncatingRemainder(dividingBy: 1000) == 0 ? "%.0f km" : "%.1f km", m / 1000)
                 : "\(Int(m)) m"
         } else if let s = seconds {
@@ -109,4 +109,23 @@ public struct StructuredWorkout: Codable, Equatable, Sendable {
         if cooldown != nil, !b.isEmpty { b.removeLast() }
         return b
     }
+}
+
+extension String {
+    /// "Easy 6.5 km" → "Easy 4 mi" when the athlete reads miles (track reps in metres stay as they are).
+    public func inUnits(miles: Bool) -> String {
+        guard miles, let re = try? NSRegularExpression(pattern: "(\\d+(?:\\.\\d+)?) km") else { return self }
+        var out = self
+        for m in re.matches(in: self, range: NSRange(startIndex..., in: self)).reversed() {
+            guard let r = Range(m.range, in: out), let nr = Range(m.range(at: 1), in: self), let km = Double(self[nr]) else { continue }
+            let mi = km / 1.609344
+            out.replaceSubrange(r, with: (mi >= 10 || abs(mi - mi.rounded()) < 0.05 ? String(Int(mi.rounded())) : String(format: "%.1f", mi)) + " mi")
+        }
+        return out
+    }
+}
+
+extension PlanSession {
+    /// The name to show: the workout's (in the athlete's units) or the session title.
+    public func displayName(miles: Bool) -> String { (workout?.name ?? title).inUnits(miles: miles) }
 }

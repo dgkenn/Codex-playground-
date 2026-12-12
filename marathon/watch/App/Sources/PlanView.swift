@@ -184,7 +184,7 @@ struct SessionRow: View {
                     .foregroundStyle(session.isRun ? Theme.inkDeep : .secondary)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(session.isRunWalk ? "Run-walk: \(coach.book.rung.label)" : (session.workout?.name ?? session.title))
+                Text(session.isRunWalk ? "Run-walk: \(coach.book.rung.label)" : session.displayName(miles: coach.miles))
                     .font(.body.weight(.semibold)).strikethrough(skipped)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
@@ -214,7 +214,7 @@ struct WorkoutDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(date.formatted(.dateTime.weekday(.wide).month().day()).uppercased()).font(.caption.weight(.bold)).tracking(1).foregroundStyle(Theme.coral)
-                    Text(session.isRunWalk ? "Run-walk: \(coach.book.rung.label)" : (session.workout?.name ?? session.title)).font(Theme.display(26, .heavy))
+                    Text(session.isRunWalk ? "Run-walk: \(coach.book.rung.label)" : session.displayName(miles: coach.miles)).font(Theme.display(26, .heavy))
                     if let p = session.workout?.purpose ?? session.structure { Text(p).font(.subheadline).foregroundStyle(.secondary) }
                     HStack(spacing: 18) {
                         if let m = session.minutes { metric("\(Int(m))", "min") }

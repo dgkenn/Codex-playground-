@@ -344,7 +344,7 @@ struct OnboardingView: View {
                     HStack {
                         Text(dayNames[s.day]).frame(width: 40, alignment: .leading).foregroundStyle(Theme.sand.opacity(0.6))
                         Image(systemName: s.symbol).foregroundStyle(Theme.coral).frame(width: 24)
-                        Text(s.workout?.name ?? s.title)
+                        Text(s.displayName(miles: miles))
                         Spacer()
                     }
                     .font(.subheadline)

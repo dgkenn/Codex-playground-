@@ -75,7 +75,7 @@ struct TodayView: View {
         let title: String = {
             guard let s else { return "Rest day" }
             if s.isRunWalk { return "Run-walk · \(coach.book.rung.label)" }
-            return s.workout?.name ?? s.title
+            return s.displayName(miles: coach.miles)
         }()
         return VStack(alignment: .leading, spacing: 10) {
             Text(Date().formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())

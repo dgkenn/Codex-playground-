@@ -29,17 +29,18 @@ enum Theme {
     static let muted = dynamic(0x5C6684, 0x9AA3BD)
 
     /// Navigation titles in SF Rounded, the brand's voice.
+    private static let inkUI = UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xF3EEE7) : UIColor(hex: 0x14203F) }
+
     static func applyAppearance() {
         let a = UINavigationBarAppearance()
         a.configureWithTransparentBackground()
-        a.backgroundColor = UIColor(ground)
         func rounded(_ style: UIFont.TextStyle, _ weight: UIFont.Weight) -> UIFont {
             let base = UIFont.preferredFont(forTextStyle: style)
             let f = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
             return UIFont(descriptor: f.fontDescriptor.withDesign(.rounded) ?? f.fontDescriptor, size: base.pointSize)
         }
-        a.largeTitleTextAttributes = [.font: rounded(.largeTitle, .heavy), .foregroundColor: UIColor(ink)]
-        a.titleTextAttributes = [.font: rounded(.headline, .bold), .foregroundColor: UIColor(ink)]
+        a.largeTitleTextAttributes = [.font: rounded(.largeTitle, .heavy), .foregroundColor: inkUI]
+        a.titleTextAttributes = [.font: rounded(.headline, .bold), .foregroundColor: inkUI]
         UINavigationBar.appearance().standardAppearance = a
         UINavigationBar.appearance().scrollEdgeAppearance = a
         UINavigationBar.appearance().compactAppearance = a

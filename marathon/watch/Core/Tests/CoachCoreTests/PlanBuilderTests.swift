@@ -108,3 +108,13 @@ final class PlanBuilderTests: XCTestCase {
         XCTAssertEqual(faster.meta?.paces?.vdot, 40)
     }
 }
+
+final class UnitsTests: XCTestCase {
+    func testNamesInMiles() {
+        XCTAssertEqual("Easy 6.5 km".inUnits(miles: true), "Easy 4 mi")
+        XCTAssertEqual("Long 16 km, marathon-pace finish".inUnits(miles: true), "Long 9.9 mi, marathon-pace finish")
+        XCTAssertEqual("3 × 1000 m".inUnits(miles: true), "3 × 1000 m")
+        XCTAssertEqual("Easy 2.5 km".inUnits(miles: true), "Easy 1.6 mi")
+        XCTAssertEqual("Easy 2.5 km".inUnits(miles: false), "Easy 2.5 km")
+    }
+}
