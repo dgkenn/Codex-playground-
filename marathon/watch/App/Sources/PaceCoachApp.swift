@@ -144,8 +144,11 @@ enum DemoData {
     }.reversed()
 
     /// Apple's cardio fitness creeping up over two months.
-    static let vo2: [HealthPoint] = (0..<9).map { i in
-        HealthPoint(date: Date().addingTimeInterval(-Double(56 - i * 7) * 86_400), value: 38.2 + Double(i) * 0.35 + (i % 2 == 0 ? 0.2 : -0.1))
+    static let vo2: [HealthPoint] = (0..<9).map { (i: Int) -> HealthPoint in
+        let daysAgo: Double = Double(56 - i * 7)
+        let wobble: Double = i % 2 == 0 ? 0.2 : -0.1
+        let value: Double = 38.2 + Double(i) * 0.35 + wobble
+        return HealthPoint(date: Date().addingTimeInterval(-daysAgo * 86_400), value: value)
     }
 
     static let book: CoachBook = {
