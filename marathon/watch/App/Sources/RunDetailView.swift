@@ -283,7 +283,7 @@ struct RunDetailView: View {
         }
         .padding(20)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.night))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).stroke(Theme.sand.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).stroke(Theme.sand.opacity(0.12)))
         .environment(\.colorScheme, .dark)
     }
 
