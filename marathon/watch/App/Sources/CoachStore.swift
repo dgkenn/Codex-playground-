@@ -47,6 +47,10 @@ final class CoachStore: ObservableObject {
             runs = DemoData.sessions
             vo2 = DemoData.vo2
             latest = book.state.records.last
+            var demo = book.state.profile
+            demo.limitsAuto = true; demo.sex = .male
+            book.setProfile(demo)
+            book.updateLimits(sessions: runs, vdot: plan?.meta?.paces?.vdot)
             return
         }
         plan = (try? Data(contentsOf: planURL)).flatMap { try? TrainingPlan.decode($0) } ?? bundled
@@ -85,6 +89,7 @@ final class CoachStore: ObservableObject {
             }
         }
         if changed { save(); autoBackup(force: true) }
+        recomputeLimits(pushIfChanged: false)
         if changed { powerModel = PowerGuide.fit(runs.filter(\.fromWatch)) }
         if outgoingPlan != before || Connectivity.shared.plan != outgoingPlan { pushPlan() }
         MorningBrief.reschedule(self)
@@ -158,6 +163,9 @@ final class CoachStore: ObservableObject {
     }
 
     // MARK: - building and editing the plan
+
+    /// Runs or verdicts on record: limits come from evidence rather than onboarding answers.
+    var hasHistory: Bool { !runs.isEmpty || !book.state.records.isEmpty }
 
     /// True for a plan built in the app (it has a start date, paces and a goal).
     var hasBuiltPlan: Bool { plan?.meta != nil }
@@ -279,6 +287,37 @@ final class CoachStore: ObservableObject {
         DiagnosticsLog.shared.record("plan", "holiday week \(phase) w\(week)")
     }
 
+    /// From onboarding: who the runner is. New runners get automatic limits from the start.
+    func applyOnboardingProfile(sex: Sex, heartMeds: Bool) {
+        var p = book.state.profile
+        p.sex = sex
+        p.heartMeds = heartMeds
+        if book.state.records.isEmpty { p.limitsAuto = true }
+        book.setProfile(p)
+        recomputeLimits()
+    }
+
+    /// Re-estimate the personal ceiling and floor from every run and talk test; tell the watch if
+    /// the limits in force changed.
+    func recomputeLimits(pushIfChanged: Bool = true) {
+        guard !AppInfo.isDemo || book.state.limits == nil else { return }
+        let before = outgoingPlan
+        for n in book.updateLimits(sessions: runs, vdot: plan?.meta?.paces?.vdot) { DiagnosticsLog.shared.record("limits", n) }
+        save()
+        if pushIfChanged, outgoingPlan != before { pushPlan() }
+    }
+
+    /// The cycle from Health (asked for only when the runner turns it on).
+    func readCycle() async {
+        guard book.state.profile.trackCycle, let start = await Health.shared.lastPeriodStart() else { return }
+        await MainActor.run {
+            var p = book.state.profile
+            p.lastPeriodStart = start
+            book.setProfile(p)
+            save(); pushPlan()
+        }
+    }
+
     /// Today's gentler version when readiness says so.
     var easierToday: (session: PlanSession, why: String)? {
         guard let meta = plan?.meta, let lib = Workouts(meta: meta),
@@ -323,11 +362,13 @@ final class CoachStore: ObservableObject {
                 DiagnosticsLog.shared.record("profile", change)
                 pushPlan()
             }
+            recomputeLimits()
             vo2 = v
             cardioRecovery = rec
             save()
             MorningBrief.reschedule(self)
         }
+        if book.state.profile.trackCycle { await readCycle() }
         if UserDefaults.standard.object(forKey: Self.autoImportKey) as? Bool ?? true {
             let msg = await importFromHealth()
             if let msg { await MainActor.run { DiagnosticsLog.shared.record("health", msg) } }

@@ -30,6 +30,8 @@ struct OnboardingView: View {
     @State private var age: Double = 30
     @State private var resting: Double = 67
     @State private var options = PlanOptions()
+    @State private var sex: Sex = .unspecified
+    @State private var heartMeds = false
     @State private var allOptions = false
 
     private let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -75,7 +77,10 @@ struct OnboardingView: View {
             }
             Spacer()
             Button {
-                if step == .review { coach.adopt(preview); dismiss() }
+                if step == .review {
+                    coach.applyOnboardingProfile(sex: sex, heartMeds: heartMeds)
+                    coach.adopt(preview); dismiss()
+                }
                 else { withAnimation { step = Step(rawValue: step.rawValue + 1)! } }
             } label: {
                 Text(step == .welcome ? "Build my plan" : step == .review ? "Start my plan" : "Next")
@@ -241,9 +246,14 @@ struct OnboardingView: View {
             .pickerStyle(.segmented)
             Text(ambitionText).font(.footnote).foregroundStyle(Theme.sand.opacity(0.7))
             card {
+                Text("Your heart").font(.headline)
+                Picker("Sex", selection: $sex) { ForEach(Sex.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    .pickerStyle(.segmented)
                 Stepper("Age \(Int(age))", value: $age, in: 14...90)
                 Stepper("Resting heart rate \(Int(resting))", value: $resting, in: 35...100)
-                Text("Health updates resting heart rate every two weeks.").font(.footnote).foregroundStyle(Theme.sand.opacity(0.7))
+                Toggle("I take medication that slows my heart rate", isOn: $heartMeds)
+                Text("These set your personal ceiling and floor. They sharpen with every run and talk test; Health updates resting heart rate every two weeks.")
+                    .font(.footnote).foregroundStyle(Theme.sand.opacity(0.7))
             }
         case .tune:
             heading("Make it yours", "Optional. Everything here can change later in Plan → Edit plan.")
@@ -322,7 +332,15 @@ struct OnboardingView: View {
         }
     }
 
-    private var zones: HrZones { HrZones(rest: resting, max: (208 - 0.7 * age).rounded()) }
+    private var maxHr: Double { HrLimits.hrMax(age: age, sex: sex, observed: nil).bpm }
+    private var zones: HrZones { HrZones(rest: resting, max: maxHr) }
+
+    /// The personal ceiling these answers give before any run: easy runs stay under it.
+    private var startingCeiling: Double {
+        let vdot = hasRace && raceSeconds > 0 ? Daniels.vdot(distanceM: raceDistance, seconds: raceSeconds) : nil
+        return HrLimits.estimate(age: age, sex: sex, restingHr: resting, heartMeds: heartMeds, vdot: vdot, continuousMinutes: continuous,
+                                 observedMax: nil, observations: []).ceiling
+    }
     private var raceSeconds: Double { Double(raceH * 3600 + raceM * 60 + raceS) }
 
     private var request: PlanRequest {
@@ -332,7 +350,7 @@ struct OnboardingView: View {
                            recentRace: hasRace && raceSeconds > 0 ? RecentRace(distanceM: raceDistance, seconds: raceSeconds) : nil,
                            weeklyKm: weeklyKm > 0 ? weeklyKm : nil, runDays: runDays.sorted(), longRunDay: longDay,
                            strengthDays: strengthDays.sorted(), style: style, ambition: ambition, age: age, restingHr: resting,
-                           options: options)
+                           maxHr: maxHr, options: options, vt1: coach.hasHistory ? coach.book.state.limits?.ceiling ?? startingCeiling : startingCeiling)
     }
 
     private var preview: TrainingPlan { PlanBuilder.build(request) }

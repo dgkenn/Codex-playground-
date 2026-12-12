@@ -18,7 +18,7 @@ struct CoachView: View {
                     Text("Step \(book.state.ladder.rung + 1) of \(Ladder.rungs.count)")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Text(book.rung.label).font(.largeTitle.bold())
-                    Text("Ceiling \(Int(book.ceilingBpm)) · walks down to \(Int(book.state.profile.floorBpm)) · warm-up \(RunPlan.minutesText(book.state.profile.warmupMin)) min")
+                    Text("Ceiling \(Int(coach.outgoingPlan.ceilingBpm)) · walks down to \(Int(coach.outgoingPlan.floorBpm)) · warm-up \(RunPlan.minutesText(book.state.profile.warmupMin)) min")
                         .font(.subheadline)
                     HStack(spacing: 6) {
                         Circle().fill(book.light() == .green ? Color.green : Color.orange).frame(width: 10, height: 10)

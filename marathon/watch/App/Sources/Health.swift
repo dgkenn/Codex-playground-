@@ -97,6 +97,20 @@ final class Health {
         }
     }
 
+    // MARK: - the cycle (opt-in)
+
+    /// The most recent start of a period in the last 60 days, asking for the one permission it needs.
+    func lastPeriodStart() async -> Date? {
+        guard available else { return nil }
+        let type = HKCategoryType(.menstrualFlow)
+        try? await store.requestAuthorization(toShare: [], read: [type])
+        let days = await samples(type, since: Date().addingTimeInterval(-60 * 86_400)).compactMap { $0 as? HKCategorySample }
+            .filter { $0.value != 5 }                                   // 5 = "none" (no flow) in both the old and new enums.map { Calendar.current.startOfDay(for: $0.startDate) }
+        // A start is a flow day with no flow in the five days before it.
+        let sorted = Array(Set(days)).sorted()
+        return sorted.last { d in !sorted.contains { $0 < d && d.timeIntervalSince($0) <= 5 * 86_400 } }
+    }
+
     // MARK: - runs from other apps
 
     /// Running workouts in Health not written by Zone Two and not already here, as sessions.

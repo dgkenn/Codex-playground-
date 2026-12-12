@@ -199,6 +199,7 @@ struct PlanEditorView: View {
     private var preview: TrainingPlan {
         var r = draft
         if !hasDate || r.goal == .startRunning { r.raceDate = nil }
+        if coach.book.state.profile.limitsAuto, let c = coach.book.state.limits?.ceiling { r.vt1Bpm = c }
         return PlanBuilder.replan(r, from: Date(), recentWeeklyKm: coach.recentWeeklyKm,
                                   continuousMinutes: coach.book.state.ladder.rung >= GoalEstimate.goalRung ? 30 : nil)
     }

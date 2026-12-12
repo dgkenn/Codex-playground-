@@ -31,8 +31,10 @@ final class HeartBand: NSObject, ObservableObject {
     /// False when the band says it has no skin contact.
     @Published private(set) var contact = true
 
-    /// Called on the main queue for every reading.
-    var onReading: ((Double) -> Void)?
+    /// Called on the main queue for every reading: bpm, and beat-to-beat intervals (ms) when the
+    /// sensor sends them (chest straps do; most optical sensors do not).
+    var onReading: ((Double, [Double]) -> Void)?
+    @Published private(set) var sendsRR = false
 
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
@@ -111,15 +113,25 @@ final class HeartBand: NSObject, ObservableObject {
         central.connect(p)                                   // no timeout: completes when it is in range
     }
 
-    /// Heart Rate Measurement: flags, then a uint8 or uint16 bpm (bit 0); bits 1–2 sensor contact.
-    static func parse(_ data: Data) -> (bpm: Double, contact: Bool?)? {
+    /// Heart Rate Measurement: flags, then a uint8 or uint16 bpm (bit 0); bits 1–2 sensor contact;
+    /// bit 3 energy expended (uint16, skipped); bit 4 RR intervals (uint16s in 1/1024 s) to the end.
+    static func parse(_ data: Data) -> (bpm: Double, contact: Bool?, rr: [Double])? {
         let b = [UInt8](data)
         guard b.count >= 2 else { return nil }
         let wide = b[0] & 0x01 != 0
         let bpm = wide ? (b.count >= 3 ? Double(UInt16(b[1]) | UInt16(b[2]) << 8) : 0) : Double(b[1])
         let contactSupported = b[0] & 0x04 != 0
         let contact: Bool? = contactSupported ? (b[0] & 0x02 != 0) : nil
-        return bpm > 0 ? (bpm, contact) : nil
+        var i = wide ? 3 : 2
+        if b[0] & 0x08 != 0 { i += 2 }
+        var rr: [Double] = []
+        if b[0] & 0x10 != 0 {
+            while i + 1 < b.count {
+                rr.append(Double(UInt16(b[i]) | UInt16(b[i + 1]) << 8) / 1024 * 1000)
+                i += 2
+            }
+        }
+        return bpm > 0 ? (bpm, contact, rr) : nil
     }
 }
 
@@ -199,6 +211,10 @@ extension HeartBand: CBPeripheralDelegate {
         bpm = r.bpm
         lastAt = Date()
         state = "streaming"
-        onReading?(r.bpm)
+        if !r.rr.isEmpty && !sendsRR {
+            sendsRR = true
+            DiagnosticsLog.shared.record("band", "beat-to-beat intervals: on (DFA-α1 threshold estimates)")
+        }
+        onReading?(r.bpm, r.rr)
     }
 }

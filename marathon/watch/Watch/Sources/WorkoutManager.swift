@@ -30,6 +30,9 @@ final class WorkoutManager: NSObject, ObservableObject {
     private var fusion = HrFusion()
     private var speedFilter = SpeedFilter()
     private var cadence: (spm: Double, at: Date)?
+    /// Beat-to-beat intervals from a chest strap: (run time, ms), the last few minutes.
+    private var rrBuffer: [(t: Double, ms: Double)] = []
+    private var lastDfaT: Double = 0
     private var power: (w: Double, at: Date)?
     private var coach: RunCoach?
     private var timer: Timer?
@@ -113,6 +116,8 @@ final class WorkoutManager: NSObject, ObservableObject {
         speedFilter = SpeedFilter()
         cadence = nil
         power = nil
+        rrBuffer = []
+        lastDfaT = 0
         distanceM = 0
         altitudeM = nil
         demoT = 0
@@ -188,9 +193,12 @@ final class WorkoutManager: NSObject, ObservableObject {
             }
         }
         let band = HeartBand.shared
-        band.onReading = { [weak self] bpm in
+        band.onReading = { [weak self] bpm, rr in
             guard let self, self.running, !self.paused else { return }
-            self.fusion.band(bpm, at: self.activeT())
+            let t = self.activeT()
+            self.fusion.band(bpm, at: t)
+            for ms in rr { self.rrBuffer.append((t, ms)) }
+            self.rrBuffer.removeAll { t - $0.t > 150 }
         }
         band.connect()
         if band.rememberedId != nil { DiagnosticsLog.shared.record("band", "asking for \(band.rememberedName ?? "the band")") }
@@ -333,6 +341,12 @@ final class WorkoutManager: NSObject, ObservableObject {
         let spm = cadence.flatMap { now.timeIntervalSince($0.at) <= 10 ? $0.spm : nil }
         let watts = power.flatMap { now.timeIntervalSince($0.at) <= 10 ? $0.w : nil }
         cadenceSpm = spm
+        // Every 30 s with a chest strap: DFA-α1 over the last two minutes of beats.
+        if t - lastDfaT >= 30, let h = hr {
+            lastDfaT = t
+            let window = rrBuffer.filter { t - $0.t <= 120 }.map(\.ms)
+            if window.count >= 100, let a = Dfa.alpha1(window) { coach.dfa(t: t, hr: h, alpha1: a) }
+        }
         elapsed = t
         for cue in coach.tick(t: t, hr: hr, distanceM: distanceM, altitudeM: altitudeM,
                               speedMps: speed, cadence: spm, powerW: watts) { play(cue) }

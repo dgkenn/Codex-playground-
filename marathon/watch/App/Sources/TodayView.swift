@@ -109,7 +109,7 @@ struct TodayView: View {
                 .lineLimit(2).minimumScaleFactor(0.7)
             HStack(spacing: 8) {
                 if let m = s?.minutes, s?.isRun == true { chip("\(Int(m)) min") }
-                if s?.isRunWalk == true { chip("cap \(Int(coach.book.ceilingBpm)) bpm") }
+                if s?.isRunWalk == true { chip("cap \(Int(coach.outgoingPlan.ceilingBpm)) bpm") }
                 else if let c = s?.hrCeilingBpm { chip("Zone 2 · under \(Int(c))") }
                 if r.band != .unknown { chip("readiness \(r.score)") }
             }
@@ -212,7 +212,7 @@ struct TodayView: View {
                 if let m = s.minutes { Text("\(Int(m)) min").foregroundStyle(.secondary) }
             }
             if s.isRunWalk {
-                Text("Step \(coach.book.state.ladder.rung + 1) of \(Ladder.rungs.count) · ceiling \(Int(coach.book.ceilingBpm)) · walks to \(Int(coach.book.state.profile.floorBpm)) · warm-up \(RunPlan.minutesText(coach.book.state.profile.warmupMin)) min")
+                Text("Step \(coach.book.state.ladder.rung + 1) of \(Ladder.rungs.count) · ceiling \(Int(coach.outgoingPlan.ceilingBpm)) · walks to \(Int(coach.outgoingPlan.floorBpm)) · warm-up \(RunPlan.minutesText(coach.book.state.profile.warmupMin)) min")
                     .font(.subheadline)
             }
             if let st = s.structure, !st.isEmpty {

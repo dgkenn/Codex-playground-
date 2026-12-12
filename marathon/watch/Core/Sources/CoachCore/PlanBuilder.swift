@@ -152,17 +152,19 @@ public struct PlanRequest: Codable, Equatable, Sendable {
     public var maxHr: Double?
     /// The fine-tuning (nil in plans built before 0.9: the standard plan).
     public var options: PlanOptions?
+    /// The personal aerobic-threshold ceiling (HrLimits) when known: easy runs stay under it.
+    public var vt1Bpm: Double?
 
     public var opts: PlanOptions { options ?? PlanOptions() }
 
     public init(goal: RaceGoal, raceDate: Date? = nil, startDate: Date, continuousMinutes: Double, recentRace: RecentRace? = nil,
                 weeklyKm: Double? = nil, runDays: [Int], longRunDay: Int, strengthDays: [Int] = [], style: PlanStyle = .heartRate,
                 ambition: PlanAmbition = .balanced, age: Double, restingHr: Double, maxHr: Double? = nil,
-                options: PlanOptions? = nil) {
+                options: PlanOptions? = nil, vt1: Double? = nil) {
         self.goal = goal; self.raceDate = raceDate; self.startDate = startDate; self.continuousMinutes = continuousMinutes
         self.recentRace = recentRace; self.weeklyKm = weeklyKm; self.runDays = runDays; self.longRunDay = longRunDay
         self.strengthDays = strengthDays; self.style = style; self.ambition = ambition; self.age = age
-        self.restingHr = restingHr; self.maxHr = maxHr; self.options = options
+        self.restingHr = restingHr; self.maxHr = maxHr; self.options = options; self.vt1Bpm = vt1
     }
 
     public var hrMax: Double { maxHr ?? (208 - 0.7 * age).rounded() }
@@ -376,7 +378,7 @@ public enum PlanBuilder {
     static func weekSessions(phase: String, weekInPhase i: Int, phaseWeeks: Int, km: Double, longKm: Double, r: PlanRequest, runDays: [Int],
                              paces p: TrainingPaces, zones z: HrZones, cutback: Bool, timeTrial: Bool, raceWeek: Bool) -> [PlanSession] {
         let o = r.opts
-        let w = Workouts(p: p, z: z, style: r.style, goal: r.goal, options: o)
+        let w = Workouts(p: p, z: z, style: r.style, goal: r.goal, options: o, vt1: r.vt1Bpm)
         let long = r.longRunDay
         var out: [PlanSession] = []
         var used = 0.0
@@ -506,18 +508,20 @@ public struct Workouts {
     let goal: RaceGoal
     var options = PlanOptions()
 
-    public init(p: TrainingPaces, z: HrZones, style: PlanStyle, goal: RaceGoal, options: PlanOptions = PlanOptions()) {
-        self.p = p; self.z = z; self.style = style; self.goal = goal; self.options = options
+    var vt1: Double?
+
+    public init(p: TrainingPaces, z: HrZones, style: PlanStyle, goal: RaceGoal, options: PlanOptions = PlanOptions(), vt1: Double? = nil) {
+        self.p = p; self.z = z; self.style = style; self.goal = goal; self.options = options; self.vt1 = vt1
     }
 
     /// The library for a built plan.
     public init?(meta: PlanMeta) {
         guard let paces = meta.paces else { return nil }
         let r = meta.request
-        self.init(p: paces, z: HrZones(rest: r.restingHr, max: r.hrMax), style: r.style, goal: r.goal, options: r.opts)
+        self.init(p: paces, z: HrZones(rest: r.restingHr, max: r.hrMax), style: r.style, goal: r.goal, options: r.opts, vt1: r.vt1Bpm)
     }
 
-    private var easyTop: Double { options.easyHrCap ?? z.zoneTwoTop }
+    private var easyTop: Double { options.easyHrCap ?? vt1 ?? z.zoneTwoTop }
 
     private func easyTarget() -> StepTarget {
         style == .heartRate ? StepTarget(paceFast: nil, paceSlow: nil, hrLow: min(z.zone(2).lo, easyTop - 10), hrHigh: easyTop, effort: "conversational")

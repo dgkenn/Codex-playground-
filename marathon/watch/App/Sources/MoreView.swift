@@ -8,11 +8,14 @@ import CoachCore
 
 struct MoreView: View {
     @EnvironmentObject var coach: CoachStore
+    /// `--screen=limits` (CI screenshots) opens Heart-rate limits.
+    @State private var showLimits = ProcessInfo.processInfo.arguments.contains("--screen=limits")
 
     var body: some View {
         List {
             Section {
-                NavigationLink { ProfileView() } label: { Label("Profile and heart-rate limits", systemImage: "person.crop.circle") }
+                NavigationLink { HeartLimitsView() } label: { Label("Heart-rate limits", systemImage: "heart.circle") }
+                NavigationLink { ProfileView() } label: { Label("Profile", systemImage: "person.crop.circle") }
                 NavigationLink { NigglesView() } label: { Label("Niggles", systemImage: "bandage") }
                 NavigationLink { ReadinessHistoryView() } label: { Label("Morning readiness", systemImage: "bed.double") }
             }
@@ -32,6 +35,7 @@ struct MoreView: View {
         }
         .dawnList()
         .navigationTitle("More")
+        .navigationDestination(isPresented: $showLimits) { HeartLimitsView() }
     }
 }
 
@@ -42,18 +46,15 @@ struct ProfileView: View {
 
     var body: some View {
         Form {
-            Section(footer: Text("Maximum heart rate from age (Tanaka): \(Int(p.hrMax)). " + Self.restingNote(p))) {
+            Section(footer: Text("Maximum heart rate from age: \(Int(p.hrMax)). " + Self.restingNote(p))) {
                 Stepper("Age \(Int(p.age))", value: $p.age, in: 14...90)
                 Stepper("Resting HR \(Int(p.restingHr))", value: $p.restingHr, in: 35...100)
             }
-            Section(footer: Text("Run blocks end at the ceiling. Your talk-test answers move it: \"no\" takes 5 off, \"easily\" adds 3, never more than 5 above what you set here. Now in force: \(Int(coach.book.ceilingBpm)).")) {
-                Stepper("Run ceiling \(Int(p.ceilingBaseBpm))", value: $p.ceilingBaseBpm, in: 120...195)
-            }
-            Section(footer: Text("Walks end when heart rate is back here, or has levelled just above it. The web app's formula gives \(Int(p.suggestedFloorBpm)) for your age.")) {
-                Stepper("Walk floor \(Int(p.floorBpm))", value: $p.floorBpm, in: 90...170)
-                Button("Use \(Int(p.suggestedFloorBpm))") { p.floorBpm = p.suggestedFloorBpm }
-                    .disabled(p.floorBpm == p.suggestedFloorBpm)
-            }
+            Section {
+                NavigationLink { HeartLimitsView() } label: {
+                    LabeledContent("Ceiling and floor", value: "\(Int(coach.outgoingPlan.ceilingBpm)) / \(Int(coach.outgoingPlan.floorBpm))" + (p.limitsAuto ? " · automatic" : ""))
+                }
+            } footer: { Text("Personal, from your age, sex, resting heart rate, running and talk tests.") }
             Section {
                 Stepper("Warm-up walk \(RunPlan.minutesText(p.warmupMin)) min", value: $p.warmupMin, in: 0...15)
             }
