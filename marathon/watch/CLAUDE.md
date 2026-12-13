@@ -79,7 +79,7 @@ the repo root) before changing anything.
   "heart-rate quality …", "distance … GPS line … watch …").
 
 ## Shipped
-- 0.14.0: the open coach (Garmin deep dive's five). Promise "never paywalled, always exportable" (`PromiseView`, onboarding).
+- 0.14.0 (73), 13 Dec 2026, with the signal-quality work above: the open coach (Garmin deep dive's five). Promise "never paywalled, always exportable" (`PromiseView`, onboarding).
   Every number explained: `MetricInfo` (how, inputs, confidence from HR coverage and comparison count) → `MetricSheet`
   with its trend, from the run summary. One plan on Garmin (`GarminLink`). Past week 8: `TrainingResponse` (done vs
   planned over 3 weeks, beats per mile, drift, readiness → ×1.05 / hold / ×0.9 on the next weeks, `ResponseCard`);
