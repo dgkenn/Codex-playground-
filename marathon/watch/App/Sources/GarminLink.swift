@@ -62,7 +62,7 @@ final class GarminLink: NSObject, ObservableObject, IQUIOverrideDelegate, IQDevi
                                   "reps": p.reps, "walkMin": p.walkMin, "warmupMin": Int(p.warmupMin), "lagS": 10]
         if let f = p.fuelEveryMin { msg["fuelEveryMin"] = f; msg["fuelStartMin"] = p.fuelStartMin ?? 40 }
         for d in iqDevices where iq.getDeviceStatus(d) == .connected {
-            let app = IQApp(uuid: Self.appId, storeUuid: Self.appId, device: d)
+            let app = IQApp(uuid: Self.appId, store: Self.appId, device: d)
             iq.sendMessage(msg, to: app, progress: { _, _ in }) { result in
                 Task { @MainActor in
                     self.status = result == .success ? "plan sent to \(d.friendlyName ?? "your Garmin")" : "couldn't reach the watch (\(result.rawValue)); it retries when connected"
