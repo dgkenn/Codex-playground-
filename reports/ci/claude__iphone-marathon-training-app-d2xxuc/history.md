@@ -1,0 +1,50 @@
+- 2026-12-13 00:59 PASS 2d2cf94 claude/iphone-marathon-training-app-d2xxuc: CLAUDE.md: 0.14.0 (73) shipped [skip mac]
+- 2026-12-13 00:46 PASS 2d9b908 claude/iphone-marathon-training-app-d2xxuc: Garmin-grade heart rate and GPS, wired through every analysis [test] [shots-summ
+- 2026-12-13 00:30 FAIL 754c9ea claude/iphone-marathon-training-app-d2xxuc: GarminLink: IQApp(uuid:store:device:) [test] [shots-summary]
+- 2026-12-13 00:14 FAIL 93889c6 claude/iphone-marathon-training-app-d2xxuc: 0.14: open coach — promise, explained numbers, one plan on Garmin, adaptive plan
+- 2026-12-12 23:57 PASS 9d24be5 claude/iphone-marathon-training-app-d2xxuc: Any wearable: no-sensor mode (by time and feel, judged by feel), run with iPhone
+- 2026-12-12 23:45 FAIL ca8b56a claude/iphone-marathon-training-app-d2xxuc: LiveRun: import CoachCore [test] [shots-summary]
+- 2026-12-12 23:39 FAIL 64b97b2 claude/iphone-marathon-training-app-d2xxuc: Live Activity: the run on the lock screen and Dynamic Island, fed by the watch; 
+- 2026-12-12 23:31 FAIL 556e39b claude/iphone-marathon-training-app-d2xxuc: Runner requests: fuelling reminders, heat advice, treadmill mode, missed session
+- 2026-12-12 23:27 PASS dbb72c9 claude/iphone-marathon-training-app-d2xxuc: Garmin: Connect IQ watch app (heart-rate run/walk coach, lap per block), CI buil
+- 2026-12-12 23:12 FAIL cda61a2 claude/iphone-marathon-training-app-d2xxuc: Watch: ask Motion & Fitness on the start screen, not mid-run; no sensors in demo
+- 2026-12-12 22:16 FAIL 9bd4c59 claude/iphone-marathon-training-app-d2xxuc: Setup speaks your units (mi/km); no captured-var concurrency warning in Health s
+- 2026-12-12 22:15 PASS 9f503c3 claude/iphone-marathon-training-app-d2xxuc: Watch on every screen size: demo opens any screen, CI shoots each on every watch
+- 2026-12-12 21:31 FAIL d21b0a0 claude/iphone-marathon-training-app-d2xxuc: Set up from Apple Health: read runs from every app, profile and VO2 max, suggest
+- 2026-12-12 20:54 PASS 89d78c5 claude/iphone-marathon-training-app-d2xxuc: Notes: 0.11 (53) and 0.12 (58) shipped [skip mac]
+- 2026-12-12 20:47 PASS 4ca86db claude/iphone-marathon-training-app-d2xxuc: Demo route: a clean out-and-back on Memorial Drive, no wrap-around [test] [shots
+- 2026-12-12 20:27 PASS 3f7b1ac claude/iphone-marathon-training-app-d2xxuc: Rebuild sparse older routes along the streets with Apple Maps walking directions
+- 2026-12-12 20:11 FAIL 7ae1bdc claude/iphone-marathon-training-app-d2xxuc: Map follows the streets: every good GPS fix with its time, smoothed and simplifi
+- 2026-12-12 20:06 PASS cbbe67a claude/iphone-marathon-training-app-d2xxuc: Heart card edge in dark mode [skip mac]
+- 2026-12-12 20:04 PASS 4c400dc claude/iphone-marathon-training-app-d2xxuc: Design system pass (one accent, one grey, radius scale, semantic colours) and St
+- 2026-12-12 19:46 FAIL 95838e6 claude/iphone-marathon-training-app-d2xxuc: Post-run summary, redesigned: full-bleed map lit by the heart, night heart card,
+- 2026-12-12 19:43 FAIL e656b44 claude/iphone-marathon-training-app-d2xxuc: Sync for Claude: runs, state and logs to a private data repo; zt audit tool [tes
+- 2026-12-12 19:36 FAIL f4de7b5 claude/iphone-marathon-training-app-d2xxuc: Zone Two 0.11: a calmer run face, strong buzzes, turn-for-home, post-run summary
+- 2026-12-12 18:27 PASS 133a955 claude/iphone-marathon-training-app-d2xxuc: Limits screen: tidy the maximum-heart-rate wording; notes for 0.10 [skip mac]
+- 2026-12-12 18:17 PASS cddcae9 claude/iphone-marathon-training-app-d2xxuc: Cycle reading: map flow days to dates (a comment had swallowed it) [test] [shots
+- 2026-12-12 18:00 FAIL 88123f9 claude/iphone-marathon-training-app-d2xxuc: Zone Two 0.10: personal ceiling and floor in the apps [test] [shots-limits]
+- 2026-12-12 17:56 PASS eec04a8 claude/iphone-marathon-training-app-d2xxuc: Core: personal heart-rate ceiling and floor (HrLimits), DFA-alpha1 [skip mac]
+- 2026-12-12 17:45 PASS a87f4d7 claude/iphone-marathon-training-app-d2xxuc: Notes for Zone Two 0.9 [skip mac]
+- 2026-12-12 17:38 PASS d972783 claude/iphone-marathon-training-app-d2xxuc: Zone Two 0.9: plan your way, adapt to life, run by heart [test] [shots-onboardin
+- 2026-12-12 17:18 PASS 4dfabce claude/iphone-marathon-training-app-d2xxuc: Core: ultra-customizable plans, session swaps, re-planning, readiness swaps, fit
+- 2026-12-12 17:14 PASS c6ef214 claude/iphone-marathon-training-app-d2xxuc: Notes for Zone Two 0.8 [skip mac]
+- 2026-12-12 17:06 PASS 40cf6fa claude/iphone-marathon-training-app-d2xxuc: Today: plan week numbering, workouts open their steps [shots-onboarding]
+- 2026-12-12 16:49 PASS 77d2bfd claude/iphone-marathon-training-app-d2xxuc: Navigation titles visible again; workout names in miles [shots]
+- 2026-12-12 16:34 PASS 6689326 claude/iphone-marathon-training-app-d2xxuc: One property wrapper per variable [test] [shots-plan]
+- 2026-12-12 16:21 FAIL ed78396 claude/iphone-marathon-training-app-d2xxuc: Zone Two 0.8: plans for any runner, onboarding, workouts to Apple Watch, Dawn lo
+- 2026-12-12 16:14 PASS 7407a8c claude/iphone-marathon-training-app-d2xxuc: Core: plan builder for any runner, Daniels paces and race predictions, structure
+- 2026-12-12 16:06 PASS 3b5ecfe claude/iphone-marathon-training-app-d2xxuc: Notes for 0.7 [skip mac]
+- 2026-12-12 15:58 PASS 07de94d claude/iphone-marathon-training-app-d2xxuc: Pace Coach 0.7: power-led ease-off, runs from other apps via Health, morning bri
+- 2026-12-12 15:30 PASS 718b7aa claude/iphone-marathon-training-app-d2xxuc: Notes for 0.6 [skip mac]
+- 2026-12-12 15:22 PASS ae17abd claude/iphone-marathon-training-app-d2xxuc: Demo VO2 points: split the expression for the type checker [test] [shots-progres
+- 2026-12-12 15:07 FAIL ff6a644 claude/iphone-marathon-training-app-d2xxuc: Pace Coach 0.6: armband straight to the watch, better pace, cadence and power, H
+- 2026-12-12 15:00 PASS 84916bc claude/iphone-marathon-training-app-d2xxuc: Notes for 0.5 [skip mac]
+- 2026-12-12 14:54 PASS b5dd9b3 claude/iphone-marathon-training-app-d2xxuc: Progress tiles share a height; screenshots show the Fitness page [shots-progress
+- 2026-12-12 14:43 PASS 3a5aa24 claude/iphone-marathon-training-app-d2xxuc: Demo runs improve clearly enough to show a trend [test] [shots-progress]
+- 2026-12-12 14:28 FAIL 189f2af claude/iphone-marathon-training-app-d2xxuc: Pace Coach 0.5: progress metrics, web export import, automatic backups [test] [s
+- 2026-12-11 19:06 PASS c181629 claude/iphone-marathon-training-app-d2xxuc: Watch notes for 0.4 [skip mac]
+- 2026-12-11 19:01 PASS fc10197 claude/iphone-marathon-training-app-d2xxuc: Watch face: pace and distance clear of the edge ring in the corners [skip mac]
+- 2026-12-11 18:58 PASS e0b138c claude/iphone-marathon-training-app-d2xxuc: xc.sh: no apostrophe inside the single-quoted Python [test] [shots-watch]
+- 2026-12-11 18:31 FAIL e88cc75 claude/iphone-marathon-training-app-d2xxuc: Pace Coach 0.4: the web app's features on the iPhone [test] [shots-watch]
+- 2026-12-11 18:29 FAIL cb04ab7 claude/iphone-marathon-training-app-d2xxuc: Watch run face for the Ultra: edge-ring interval clock, block pills, countdown, 
+- 2026-12-11 16:19 PASS cabeace claude/iphone-marathon-training-app-d2xxuc: Watch notes for 0.3 [skip mac]

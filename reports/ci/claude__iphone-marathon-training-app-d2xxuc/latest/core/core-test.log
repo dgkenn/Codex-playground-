@@ -1,0 +1,417 @@
+Building for debugging...
+[0/17] Write sources
+[3/17] Write swift-version-24593BA9C3E375BF.txt
+[5/48] Emitting module CoachCore
+[6/57] Compiling CoachCore Backup.swift
+[7/57] Compiling CoachCore Brief.swift
+[8/57] Compiling CoachCore CoachBook.swift
+[9/57] Compiling CoachCore DataExport.swift
+[10/57] Compiling CoachCore DiagnosticsLog.swift
+[11/57] Compiling CoachCore Exports.swift
+[12/57] Compiling CoachCore Flex.swift
+[13/57] Compiling CoachCore Fuel.swift
+[14/57] Compiling CoachCore GpsFilter.swift
+[15/57] Compiling CoachCore Grade.swift
+[16/57] Compiling CoachCore Paces.swift
+[17/57] Compiling CoachCore Plan.swift
+[18/57] Compiling CoachCore PlanBuilder.swift
+[19/57] Compiling CoachCore PlanStats.swift
+[20/57] Compiling CoachCore Power.swift
+[21/57] Compiling CoachCore Progress.swift
+[22/57] Compiling CoachCore Readiness.swift
+[23/57] Compiling CoachCore RouteHeart.swift
+[24/57] Compiling CoachCore RouteTrace.swift
+[25/57] Compiling CoachCore RunCoach.swift
+[26/57] Compiling CoachCore HealthImport.swift
+[27/57] Compiling CoachCore HeartSignal.swift
+[28/57] Compiling CoachCore Heat.swift
+[29/57] Compiling CoachCore HistoryAnalysis.swift
+[30/57] Compiling CoachCore HomeGuide.swift
+[31/57] Compiling CoachCore HrBlocks.swift
+[32/57] Compiling CoachCore HrLimits.swift
+[33/57] Compiling CoachCore Ladder.swift
+[34/57] Compiling CoachCore Niggles.swift
+[35/57] Compiling CoachCore Openness.swift
+[36/57] Compiling CoachCore RunDisplay.swift
+[37/57] Compiling CoachCore RunPlan.swift
+[38/57] Compiling CoachCore RunSummary.swift
+[39/57] Compiling CoachCore Sensors.swift
+[40/57] Compiling CoachCore SessionRecorder.swift
+[41/57] Compiling CoachCore SessionStore.swift
+[42/57] Compiling CoachCore Shoes.swift
+[43/57] Compiling CoachCore StravaExport.swift
+[44/57] Compiling CoachCore Workout.swift
+[45/58] Wrapping AST for CoachCore for debugging
+[47/76] Emitting module CoachCoreTests
+[48/80] Compiling zt main.swift
+[49/80] Emitting module zt
+[50/81] Wrapping AST for zt for debugging
+[51/81] Write Objects.LinkFileList
+[53/81] Compiling CoachCoreTests HrLimitsTests.swift
+[54/81] Compiling CoachCoreTests LadderTests.swift
+[55/81] Compiling CoachCoreTests NoSensorTests.swift
+[56/81] Compiling CoachCoreTests OpennessTests.swift
+[57/81] Compiling CoachCoreTests ParityTests.swift
+[57/81] Linking zt
+[59/81] Compiling CoachCoreTests PlanBuilderTests.swift
+[60/81] Compiling CoachCoreTests ProgressTests.swift
+[61/81] Compiling CoachCoreTests RouteHeartTests.swift
+[62/81] Compiling CoachCoreTests RouteTraceTests.swift
+[63/81] Compiling CoachCoreTests RunCoachTests.swift
+[64/81] Compiling CoachCoreTests CoachingExtrasTests.swift
+[65/81] Compiling CoachCoreTests CustomizationTests.swift
+[66/81] Compiling CoachCoreTests HistoryAnalysisTests.swift
+[67/81] Compiling CoachCoreTests HomeGuideTests.swift
+[68/81] Compiling CoachCoreTests HrBlocksTests.swift
+[69/81] Compiling CoachCoreTests RunnerRequestsTests.swift
+[70/81] Compiling CoachCoreTests SensorTests.swift
+[71/81] Compiling CoachCoreTests SignalQualityTests.swift
+[72/81] Compiling CoachCoreTests StravaExportTests.swift
+[73/82] /__w/Codex-playground-/Codex-playground-/marathon/watch/Core/.build/x86_64-unknown-linux-gnu/debug/CoachCorePackageDiscoveredTests.derived/all-discovered-tests.swift
+[74/82] Write sources
+[75/82] Wrapping AST for CoachCoreTests for debugging
+[77/85] Compiling CoachCorePackageDiscoveredTests CoachCoreTests.swift
+[78/85] Compiling CoachCorePackageDiscoveredTests all-discovered-tests.swift
+[79/85] Emitting module CoachCorePackageDiscoveredTests
+[80/86] /__w/Codex-playground-/Codex-playground-/marathon/watch/Core/.build/x86_64-unknown-linux-gnu/debug/CoachCorePackageTests.derived/runner.swift
+[81/86] Write sources
+[82/86] Wrapping AST for CoachCorePackageDiscoveredTests for debugging
+[84/88] Emitting module CoachCorePackageTests
+[85/88] Compiling CoachCorePackageTests runner.swift
+[86/89] Wrapping AST for CoachCorePackageTests for debugging
+[87/89] Write Objects.LinkFileList
+[88/89] Linking CoachCorePackageTests.xctest
+Build complete! (29.75s)
+Test Suite 'All tests' started at 2026-12-13 00:59:35.747
+Test Suite 'debug.xctest' started at 2026-12-13 00:59:35.748
+Test Suite 'CoachingExtrasTests' started at 2026-12-13 00:59:35.748
+Test Case 'CoachingExtrasTests.testAWorkoutFromHealthBecomesASession' started at 2026-12-13 00:59:35.748
+Test Case 'CoachingExtrasTests.testAWorkoutFromHealthBecomesASession' passed (0.016 seconds)
+Test Case 'CoachingExtrasTests.testMorningBriefWords' started at 2026-12-13 00:59:35.764
+Test Case 'CoachingExtrasTests.testMorningBriefWords' passed (0.0 seconds)
+Test Case 'CoachingExtrasTests.testPowerLineIsLearnedAndGivesCeilingWatts' started at 2026-12-13 00:59:35.765
+Test Case 'CoachingExtrasTests.testPowerLineIsLearnedAndGivesCeilingWatts' passed (0.037 seconds)
+Test Case 'CoachingExtrasTests.testRunningHotEarlyInABlockGetsOneEaseOff' started at 2026-12-13 00:59:35.801
+Test Case 'CoachingExtrasTests.testRunningHotEarlyInABlockGetsOneEaseOff' passed (0.003 seconds)
+Test Suite 'CoachingExtrasTests' passed at 2026-12-13 00:59:35.804
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.056 (0.056) seconds
+Test Suite 'CustomizationTests' started at 2026-12-13 00:59:35.804
+Test Case 'CustomizationTests.testFitnessFatigueForm' started at 2026-12-13 00:59:35.804
+Test Case 'CustomizationTests.testFitnessFatigueForm' passed (0.307 seconds)
+Test Case 'CustomizationTests.testGoalTimeCutbacksAndHrCap' started at 2026-12-13 00:59:36.111
+Test Case 'CustomizationTests.testGoalTimeCutbacksAndHrCap' passed (0.002 seconds)
+Test Case 'CustomizationTests.testLeftOutSessionsNeverAppear' started at 2026-12-13 00:59:36.113
+Test Case 'CustomizationTests.testLeftOutSessionsNeverAppear' passed (0.003 seconds)
+Test Case 'CustomizationTests.testNotFeeling100AndHoliday' started at 2026-12-13 00:59:36.116
+Test Case 'CustomizationTests.testNotFeeling100AndHoliday' passed (0.102 seconds)
+Test Case 'CustomizationTests.testOldPlansWithoutOptionsStillRead' started at 2026-12-13 00:59:36.219
+Test Case 'CustomizationTests.testOldPlansWithoutOptionsStillRead' passed (0.009 seconds)
+Test Case 'CustomizationTests.testReplanAndWeekReview' started at 2026-12-13 00:59:36.228
+Test Case 'CustomizationTests.testReplanAndWeekReview' passed (0.002 seconds)
+Test Case 'CustomizationTests.testSwapResizeAndEasierToday' started at 2026-12-13 00:59:36.230
+Test Case 'CustomizationTests.testSwapResizeAndEasierToday' passed (0.002 seconds)
+Test Case 'CustomizationTests.testTimeLimitsCrossTrainingAndWalkBreaks' started at 2026-12-13 00:59:36.231
+Test Case 'CustomizationTests.testTimeLimitsCrossTrainingAndWalkBreaks' passed (0.002 seconds)
+Test Suite 'CustomizationTests' passed at 2026-12-13 00:59:36.233
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.429 (0.429) seconds
+Test Suite 'DataExportTests' started at 2026-12-13 00:59:36.233
+Test Case 'DataExportTests.testLayoutAndBlobIds' started at 2026-12-13 00:59:36.233
+Test Case 'DataExportTests.testLayoutAndBlobIds' passed (0.008 seconds)
+Test Suite 'DataExportTests' passed at 2026-12-13 00:59:36.241
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.008 (0.008) seconds
+Test Suite 'FuelWorkoutTests' started at 2026-12-13 00:59:36.241
+Test Case 'FuelWorkoutTests.testLongRunSplitsAtFuelTimes' started at 2026-12-13 00:59:36.241
+Test Case 'FuelWorkoutTests.testLongRunSplitsAtFuelTimes' passed (0.0 seconds)
+Test Suite 'FuelWorkoutTests' passed at 2026-12-13 00:59:36.241
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'GpsFilterTests' started at 2026-12-13 00:59:36.241
+Test Case 'GpsFilterTests.testCornersAreKept' started at 2026-12-13 00:59:36.241
+Test Case 'GpsFilterTests.testCornersAreKept' passed (0.025 seconds)
+Test Case 'GpsFilterTests.testFusionWeighsCoverage' started at 2026-12-13 00:59:36.266
+Test Case 'GpsFilterTests.testFusionWeighsCoverage' passed (0.0 seconds)
+Test Case 'GpsFilterTests.testOutliersAreRejected' started at 2026-12-13 00:59:36.266
+Test Case 'GpsFilterTests.testOutliersAreRejected' passed (0.019 seconds)
+Test Case 'GpsFilterTests.testRecorderUsesTheSmoothedLineAndInterpolatesSplits' started at 2026-12-13 00:59:36.285
+Test Case 'GpsFilterTests.testRecorderUsesTheSmoothedLineAndInterpolatesSplits' passed (0.061 seconds)
+Test Case 'GpsFilterTests.testReshapeKeepsTotalAndShape' started at 2026-12-13 00:59:36.346
+Test Case 'GpsFilterTests.testReshapeKeepsTotalAndShape' passed (0.0 seconds)
+Test Case 'GpsFilterTests.testSegmentsDoNotJoinAcrossAPause' started at 2026-12-13 00:59:36.346
+Test Case 'GpsFilterTests.testSegmentsDoNotJoinAcrossAPause' passed (0.005 seconds)
+Test Case 'GpsFilterTests.testStandingStillAddsNoDistance' started at 2026-12-13 00:59:36.352
+Test Case 'GpsFilterTests.testStandingStillAddsNoDistance' passed (0.021 seconds)
+Test Case 'GpsFilterTests.testStraightRunDistanceIsAccurate' started at 2026-12-13 00:59:36.372
+Test Case 'GpsFilterTests.testStraightRunDistanceIsAccurate' passed (0.037 seconds)
+Test Case 'GpsFilterTests.testStrideLearnsAndPredicts' started at 2026-12-13 00:59:36.409
+Test Case 'GpsFilterTests.testStrideLearnsAndPredicts' passed (0.0 seconds)
+Test Case 'GpsFilterTests.testThePedometerStopsDriftWithoutDoppler' started at 2026-12-13 00:59:36.409
+Test Case 'GpsFilterTests.testThePedometerStopsDriftWithoutDoppler' passed (0.024 seconds)
+Test Suite 'GpsFilterTests' passed at 2026-12-13 00:59:36.433
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.192 (0.192) seconds
+Test Suite 'HeartSignalTests' started at 2026-12-13 00:59:36.433
+Test Case 'HeartSignalTests.testARealChangeIsFollowedWithinSeconds' started at 2026-12-13 00:59:36.433
+Test Case 'HeartSignalTests.testARealChangeIsFollowedWithinSeconds' passed (0.0 seconds)
+Test Case 'HeartSignalTests.testASpikeIsHeldNotFollowed' started at 2026-12-13 00:59:36.434
+Test Case 'HeartSignalTests.testASpikeIsHeldNotFollowed' passed (0.0 seconds)
+Test Case 'HeartSignalTests.testAlphaOneSurvivesArtefacts' started at 2026-12-13 00:59:36.434
+Test Case 'HeartSignalTests.testAlphaOneSurvivesArtefacts' passed (0.088 seconds)
+Test Case 'HeartSignalTests.testCadenceLockIsHeld' started at 2026-12-13 00:59:36.522
+Test Case 'HeartSignalTests.testCadenceLockIsHeld' passed (0.0 seconds)
+Test Case 'HeartSignalTests.testCleanBeatsAreLeftAlone' started at 2026-12-13 00:59:36.523
+Test Case 'HeartSignalTests.testCleanBeatsAreLeftAlone' passed (0.044 seconds)
+Test Case 'HeartSignalTests.testDfaRowsCarryArtefactsAndOptical' started at 2026-12-13 00:59:36.566
+Test Case 'HeartSignalTests.testDfaRowsCarryArtefactsAndOptical' passed (0.0 seconds)
+Test Case 'HeartSignalTests.testGradualRiseIsNotDelayed' started at 2026-12-13 00:59:36.567
+Test Case 'HeartSignalTests.testGradualRiseIsNotDelayed' passed (0.0 seconds)
+Test Case 'HeartSignalTests.testMissedExtraAndEctopicBeatsAreCorrected' started at 2026-12-13 00:59:36.567
+Test Case 'HeartSignalTests.testMissedExtraAndEctopicBeatsAreCorrected' passed (0.054 seconds)
+Test Case 'HeartSignalTests.testQualityBySource' started at 2026-12-13 00:59:36.621
+Test Case 'HeartSignalTests.testQualityBySource' passed (0.0 seconds)
+Test Case 'HeartSignalTests.testStoredSpikesAndLocksAreCleaned' started at 2026-12-13 00:59:36.621
+Test Case 'HeartSignalTests.testStoredSpikesAndLocksAreCleaned' passed (0.001 seconds)
+Test Suite 'HeartSignalTests' passed at 2026-12-13 00:59:36.622
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.188 (0.188) seconds
+Test Suite 'HistoryAnalysisTests' started at 2026-12-13 00:59:36.622
+Test Case 'HistoryAnalysisTests.testABeginnerGetsStartRunning' started at 2026-12-13 00:59:36.622
+Test Case 'HistoryAnalysisTests.testABeginnerGetsStartRunning' passed (0.004 seconds)
+Test Case 'HistoryAnalysisTests.testAnIntermediateRunnerIsReadCorrectly' started at 2026-12-13 00:59:36.626
+Test Case 'HistoryAnalysisTests.testAnIntermediateRunnerIsReadCorrectly' passed (0.258 seconds)
+Test Case 'HistoryAnalysisTests.testNoRunsButVo2maxStillGivesPaces' started at 2026-12-13 00:59:36.884
+Test Case 'HistoryAnalysisTests.testNoRunsButVo2maxStillGivesPaces' passed (0.0 seconds)
+Test Case 'HistoryAnalysisTests.testOldRunsAreIgnored' started at 2026-12-13 00:59:36.884
+Test Case 'HistoryAnalysisTests.testOldRunsAreIgnored' passed (0.01 seconds)
+Test Case 'HistoryAnalysisTests.testSuggestedWeeksGrowTheLongRunSafely' started at 2026-12-13 00:59:36.894
+Test Case 'HistoryAnalysisTests.testSuggestedWeeksGrowTheLongRunSafely' passed (0.0 seconds)
+Test Suite 'HistoryAnalysisTests' passed at 2026-12-13 00:59:36.894
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.272 (0.272) seconds
+Test Suite 'HomeGuideTests' started at 2026-12-13 00:59:36.895
+Test Case 'HomeGuideTests.testSpokenLines' started at 2026-12-13 00:59:36.895
+Test Case 'HomeGuideTests.testSpokenLines' passed (0.0 seconds)
+Test Case 'HomeGuideTests.testTurnsAtTheHalfOfTheDistance' started at 2026-12-13 00:59:36.895
+Test Case 'HomeGuideTests.testTurnsAtTheHalfOfTheDistance' passed (0.064 seconds)
+Test Suite 'HomeGuideTests' passed at 2026-12-13 00:59:36.958
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.064 (0.064) seconds
+Test Suite 'HrBlocksTests' started at 2026-12-13 00:59:36.958
+Test Case 'HrBlocksTests.testBlockEndsAtCeilingAndWalkEndsAtFloor' started at 2026-12-13 00:59:36.958
+Test Case 'HrBlocksTests.testBlockEndsAtCeilingAndWalkEndsAtFloor' passed (0.004 seconds)
+Test Case 'HrBlocksTests.testCutBlocksAreMadeUpToTheWholePlannedRunning' started at 2026-12-13 00:59:36.962
+Test Case 'HrBlocksTests.testCutBlocksAreMadeUpToTheWholePlannedRunning' passed (0.014 seconds)
+Test Case 'HrBlocksTests.testFullBlocksNeedNoExtras' started at 2026-12-13 00:59:36.976
+Test Case 'HrBlocksTests.testFullBlocksNeedNoExtras' passed (0.007 seconds)
+Test Case 'HrBlocksTests.testLagAheadEndsTheBlockOnTheTrueCrossing' started at 2026-12-13 00:59:36.983
+Test Case 'HrBlocksTests.testLagAheadEndsTheBlockOnTheTrueCrossing' passed (0.005 seconds)
+Test Case 'HrBlocksTests.testNoHeartRateFallsBackToTheClock' started at 2026-12-13 00:59:36.989
+Test Case 'HrBlocksTests.testNoHeartRateFallsBackToTheClock' passed (0.0 seconds)
+Test Case 'HrBlocksTests.testSummaryCarriesThePeakInsideRunBlocks' started at 2026-12-13 00:59:36.989
+Test Case 'HrBlocksTests.testSummaryCarriesThePeakInsideRunBlocks' passed (0.002 seconds)
+Test Case 'HrBlocksTests.testTwoUnrecoveredWalksEndTheRunning' started at 2026-12-13 00:59:36.991
+Test Case 'HrBlocksTests.testTwoUnrecoveredWalksEndTheRunning' passed (0.007 seconds)
+Test Case 'HrBlocksTests.testWalkLevelledJustAboveFloorEnds' started at 2026-12-13 00:59:36.998
+Test Case 'HrBlocksTests.testWalkLevelledJustAboveFloorEnds' passed (0.005 seconds)
+Test Case 'HrBlocksTests.testWarmupIsFiveMinutesEvenWhenHeartRateIsLow' started at 2026-12-13 00:59:37.003
+Test Case 'HrBlocksTests.testWarmupIsFiveMinutesEvenWhenHeartRateIsLow' passed (0.001 seconds)
+Test Suite 'HrBlocksTests' passed at 2026-12-13 00:59:37.004
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.046 (0.046) seconds
+Test Suite 'HrLimitsTests' started at 2026-12-13 00:59:37.004
+Test Case 'HrLimitsTests.testBookUsesTheEstimateOnlyWhenAutomatic' started at 2026-12-13 00:59:37.004
+Test Case 'HrLimitsTests.testBookUsesTheEstimateOnlyWhenAutomatic' passed (0.001 seconds)
+Test Case 'HrLimitsTests.testDailyReadinessAndCycle' started at 2026-12-13 00:59:37.005
+Test Case 'HrLimitsTests.testDailyReadinessAndCycle' passed (0.0 seconds)
+Test Case 'HrLimitsTests.testDfaAlpha1' started at 2026-12-13 00:59:37.005
+Test Case 'HrLimitsTests.testDfaAlpha1' passed (0.169 seconds)
+Test Case 'HrLimitsTests.testDriftOnASteadyRun' started at 2026-12-13 00:59:37.174
+Test Case 'HrLimitsTests.testDriftOnASteadyRun' passed (0.011 seconds)
+Test Case 'HrLimitsTests.testEvidencePullsTheEstimateAndTightensIt' started at 2026-12-13 00:59:37.186
+Test Case 'HrLimitsTests.testEvidencePullsTheEstimateAndTightensIt' passed (0.0 seconds)
+Test Case 'HrLimitsTests.testFloorStartsOneBlockBelowAndTunes' started at 2026-12-13 00:59:37.186
+Test Case 'HrLimitsTests.testFloorStartsOneBlockBelowAndTunes' passed (0.001 seconds)
+Test Case 'HrLimitsTests.testMaximumBySexAndObservation' started at 2026-12-13 00:59:37.187
+Test Case 'HrLimitsTests.testMaximumBySexAndObservation' passed (0.0 seconds)
+Test Case 'HrLimitsTests.testPriorDependsOnAbilityAndStaysCautious' started at 2026-12-13 00:59:37.187
+Test Case 'HrLimitsTests.testPriorDependsOnAbilityAndStaysCautious' passed (0.0 seconds)
+Test Case 'HrLimitsTests.testTalkTestsAnchorToTheRun' started at 2026-12-13 00:59:37.187
+Test Case 'HrLimitsTests.testTalkTestsAnchorToTheRun' passed (0.001 seconds)
+Test Suite 'HrLimitsTests' passed at 2026-12-13 00:59:37.188
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.184 (0.184) seconds
+Test Suite 'LadderTests' started at 2026-12-13 00:59:37.188
+Test Case 'LadderTests.testAltitudeGradeAndHillCues' started at 2026-12-13 00:59:37.188
+Test Case 'LadderTests.testAltitudeGradeAndHillCues' passed (0.0 seconds)
+Test Case 'LadderTests.testCoachBookJudgesEachRunOnceAndMovesThePlan' started at 2026-12-13 00:59:37.188
+Test Case 'LadderTests.testCoachBookJudgesEachRunOnceAndMovesThePlan' passed (0.037 seconds)
+Test Case 'LadderTests.testHardTalkTestLowersTheCeilingAndTurnsTheLightAmber' started at 2026-12-13 00:59:37.225
+Test Case 'LadderTests.testHardTalkTestLowersTheCeilingAndTurnsTheLightAmber' passed (0.001 seconds)
+Test Case 'LadderTests.testHeadroom' started at 2026-12-13 00:59:37.226
+Test Case 'LadderTests.testHeadroom' passed (0.0 seconds)
+Test Case 'LadderTests.testJudge' started at 2026-12-13 00:59:37.226
+Test Case 'LadderTests.testJudge' passed (0.0 seconds)
+Test Case 'LadderTests.testLadderMatchesThePlan' started at 2026-12-13 00:59:37.226
+Test Case 'LadderTests.testLadderMatchesThePlan' passed (0.0 seconds)
+Test Case 'LadderTests.testStepRulesFastAndSteadyTracks' started at 2026-12-13 00:59:37.226
+Test Case 'LadderTests.testStepRulesFastAndSteadyTracks' passed (0.0 seconds)
+Test Case 'LadderTests.testTalkTestMovesTheCeilingBounded' started at 2026-12-13 00:59:37.226
+Test Case 'LadderTests.testTalkTestMovesTheCeilingBounded' passed (0.0 seconds)
+Test Suite 'LadderTests' passed at 2026-12-13 00:59:37.227
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.038 (0.038) seconds
+Test Suite 'NoSensorTests' started at 2026-12-13 00:59:37.227
+Test Case 'NoSensorTests.testASensorThatArrivesLateTakesOver' started at 2026-12-13 00:59:37.227
+Test Case 'NoSensorTests.testASensorThatArrivesLateTakesOver' passed (0.033 seconds)
+Test Case 'NoSensorTests.testJudgedByFeelSoTheLadderStillMoves' started at 2026-12-13 00:59:37.260
+Test Case 'NoSensorTests.testJudgedByFeelSoTheLadderStillMoves' passed (0.027 seconds)
+Test Case 'NoSensorTests.testRunsOnTheClockAndSaysSoOnce' started at 2026-12-13 00:59:37.287
+Test Case 'NoSensorTests.testRunsOnTheClockAndSaysSoOnce' passed (0.028 seconds)
+Test Suite 'NoSensorTests' passed at 2026-12-13 00:59:37.315
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.089 (0.089) seconds
+Test Suite 'OpennessTests' started at 2026-12-13 00:59:37.315
+Test Case 'OpennessTests.testCalendarAndLiveMessages' started at 2026-12-13 00:59:37.315
+Test Case 'OpennessTests.testCalendarAndLiveMessages' passed (0.006 seconds)
+Test Case 'OpennessTests.testEveryShownMetricIsExplained' started at 2026-12-13 00:59:37.321
+Test Case 'OpennessTests.testEveryShownMetricIsExplained' passed (0.0 seconds)
+Test Case 'OpennessTests.testRacePlanIsEvenEffortWithCaps' started at 2026-12-13 00:59:37.322
+Test Case 'OpennessTests.testRacePlanIsEvenEffortWithCaps' passed (0.0 seconds)
+Test Case 'OpennessTests.testResponseProgressesHoldsOrAbsorbs' started at 2026-12-13 00:59:37.322
+Test Case 'OpennessTests.testResponseProgressesHoldsOrAbsorbs' passed (0.0 seconds)
+Test Suite 'OpennessTests' passed at 2026-12-13 00:59:37.322
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.007 (0.007) seconds
+Test Suite 'ParityTests' started at 2026-12-13 00:59:37.322
+Test Case 'ParityTests.testNigglesHoldAndStop' started at 2026-12-13 00:59:37.322
+Test Case 'ParityTests.testNigglesHoldAndStop' passed (0.003 seconds)
+Test Case 'ParityTests.testPlanDecodesAndFindsToday' started at 2026-12-13 00:59:37.325
+Test Case 'ParityTests.testPlanDecodesAndFindsToday' passed (0.0 seconds)
+Test Case 'ParityTests.testReadinessNeedsABaselineThenFollowsTheRules' started at 2026-12-13 00:59:37.325
+Test Case 'ParityTests.testReadinessNeedsABaselineThenFollowsTheRules' passed (0.066 seconds)
+Test Case 'ParityTests.testRedLightHoldsTheLadder' started at 2026-12-13 00:59:37.391
+Test Case 'ParityTests.testRedLightHoldsTheLadder' passed (0.001 seconds)
+Test Case 'ParityTests.testWebSessionAndBackupImport' started at 2026-12-13 00:59:37.392
+Test Case 'ParityTests.testWebSessionAndBackupImport' passed (0.002 seconds)
+Test Suite 'ParityTests' passed at 2026-12-13 00:59:37.394
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.072 (0.072) seconds
+Test Suite 'PlanBuilderTests' started at 2026-12-13 00:59:37.394
+Test Case 'PlanBuilderTests.testBeginnerStartsWithRunWalkThenBuilds' started at 2026-12-13 00:59:37.394
+Test Case 'PlanBuilderTests.testBeginnerStartsWithRunWalkThenBuilds' passed (0.001 seconds)
+Test Case 'PlanBuilderTests.testDanielsTableVdot50' started at 2026-12-13 00:59:37.395
+Test Case 'PlanBuilderTests.testDanielsTableVdot50' passed (0.0 seconds)
+Test Case 'PlanBuilderTests.testRampCutbacksSpacingAndRaceDate' started at 2026-12-13 00:59:37.395
+Test Case 'PlanBuilderTests.testRampCutbacksSpacingAndRaceDate' passed (0.001 seconds)
+Test Case 'PlanBuilderTests.testRecalibrateMovesThePaces' started at 2026-12-13 00:59:37.397
+Test Case 'PlanBuilderTests.testRecalibrateMovesThePaces' passed (0.001 seconds)
+Test Case 'PlanBuilderTests.testTooSoonWarnsAndMovingSwapsDays' started at 2026-12-13 00:59:37.398
+Test Case 'PlanBuilderTests.testTooSoonWarnsAndMovingSwapsDays' passed (0.005 seconds)
+Test Suite 'PlanBuilderTests' passed at 2026-12-13 00:59:37.403
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.008 (0.008) seconds
+Test Suite 'ProgressTests' started at 2026-12-13 00:59:37.403
+Test Case 'ProgressTests.testFalseStartsAreLeftOut' started at 2026-12-13 00:59:37.403
+Test Case 'ProgressTests.testFalseStartsAreLeftOut' passed (0.01 seconds)
+Test Case 'ProgressTests.testOneRunsNumbers' started at 2026-12-13 00:59:37.413
+Test Case 'ProgressTests.testOneRunsNumbers' passed (0.007 seconds)
+Test Case 'ProgressTests.testTrendsWeeksAndRecords' started at 2026-12-13 00:59:37.420
+Test Case 'ProgressTests.testTrendsWeeksAndRecords' passed (0.115 seconds)
+Test Suite 'ProgressTests' passed at 2026-12-13 00:59:37.535
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.132 (0.132) seconds
+Test Suite 'RouteHeartTests' started at 2026-12-13 00:59:37.535
+Test Case 'RouteHeartTests.testSharesAddUp' started at 2026-12-13 00:59:37.535
+Test Case 'RouteHeartTests.testSharesAddUp' passed (0.069 seconds)
+Test Case 'RouteHeartTests.testStretchesCoverTheRouteAndJoinUp' started at 2026-12-13 00:59:37.603
+Test Case 'RouteHeartTests.testStretchesCoverTheRouteAndJoinUp' passed (0.07 seconds)
+Test Case 'RouteHeartTests.testZoneAndTitle' started at 2026-12-13 00:59:37.673
+Test Case 'RouteHeartTests.testZoneAndTitle' passed (0.001 seconds)
+Test Suite 'RouteHeartTests' passed at 2026-12-13 00:59:37.673
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.139 (0.139) seconds
+Test Suite 'RouteTraceTests' started at 2026-12-13 00:59:37.673
+Test Case 'RouteTraceTests.testDropsPoorFixesAndStandingStill' started at 2026-12-13 00:59:37.673
+Test Case 'RouteTraceTests.testDropsPoorFixesAndStandingStill' passed (0.0 seconds)
+Test Case 'RouteTraceTests.testKeepsTheCornerAndDropsTheStraights' started at 2026-12-13 00:59:37.674
+Test Case 'RouteTraceTests.testKeepsTheCornerAndDropsTheStraights' passed (0.007 seconds)
+Test Case 'RouteTraceTests.testRouteTimesRoundTripAndOldRunsSpreadEvenly' started at 2026-12-13 00:59:37.681
+Test Case 'RouteTraceTests.testRouteTimesRoundTripAndOldRunsSpreadEvenly' passed (0.014 seconds)
+Test Suite 'RouteTraceTests' passed at 2026-12-13 00:59:37.695
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.022 (0.022) seconds
+Test Suite 'RunCoachTests' started at 2026-12-13 00:59:37.695
+Test Case 'RunCoachTests.testDiagnosticsLogKeepsTheNewest' started at 2026-12-13 00:59:37.695
+Test Case 'RunCoachTests.testDiagnosticsLogKeepsTheNewest' passed (0.001 seconds)
+Test Case 'RunCoachTests.testEaseOffOncePerBlockNearTheCeiling' started at 2026-12-13 00:59:37.696
+Test Case 'RunCoachTests.testEaseOffOncePerBlockNearTheCeiling' passed (0.003 seconds)
+Test Case 'RunCoachTests.testFullSessionCuesAndFile' started at 2026-12-13 00:59:37.699
+Test Case 'RunCoachTests.testFullSessionCuesAndFile' passed (0.018 seconds)
+Test Case 'RunCoachTests.testHeartRateLostAndBackAreSaidOnce' started at 2026-12-13 00:59:37.717
+Test Case 'RunCoachTests.testHeartRateLostAndBackAreSaidOnce' passed (0.002 seconds)
+Test Case 'RunCoachTests.testNoWarmupWhenThePlanHasNone' started at 2026-12-13 00:59:37.719
+Test Case 'RunCoachTests.testNoWarmupWhenThePlanHasNone' passed (0.0 seconds)
+Test Case 'RunCoachTests.testPlanIsClampedToSaneValues' started at 2026-12-13 00:59:37.719
+Test Case 'RunCoachTests.testPlanIsClampedToSaneValues' passed (0.0 seconds)
+Test Case 'RunCoachTests.testSkipWarmupStartsTheFirstBlockNow' started at 2026-12-13 00:59:37.719
+Test Case 'RunCoachTests.testSkipWarmupStartsTheFirstBlockNow' passed (0.001 seconds)
+Test Suite 'RunCoachTests' passed at 2026-12-13 00:59:37.720
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.024 (0.024) seconds
+Test Suite 'RunDisplayTests' started at 2026-12-13 00:59:37.720
+Test Case 'RunDisplayTests.testRunBlockCountsDownAndFillsTheRing' started at 2026-12-13 00:59:37.720
+Test Case 'RunDisplayTests.testRunBlockCountsDownAndFillsTheRing' passed (0.0 seconds)
+Test Case 'RunDisplayTests.testWalkRingFollowsHeartRateToTheFloor' started at 2026-12-13 00:59:37.720
+Test Case 'RunDisplayTests.testWalkRingFollowsHeartRateToTheFloor' passed (0.0 seconds)
+Test Case 'RunDisplayTests.testWarmupExtraBlocksZonesAndPause' started at 2026-12-13 00:59:37.720
+Test Case 'RunDisplayTests.testWarmupExtraBlocksZonesAndPause' passed (0.0 seconds)
+Test Suite 'RunDisplayTests' passed at 2026-12-13 00:59:37.720
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'RunSummaryTests' started at 2026-12-13 00:59:37.720
+Test Case 'RunSummaryTests.testComparesWithTheRunsBefore' started at 2026-12-13 00:59:37.720
+Test Case 'RunSummaryTests.testComparesWithTheRunsBefore' passed (0.127 seconds)
+Test Suite 'RunSummaryTests' passed at 2026-12-13 00:59:37.847
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.127 (0.127) seconds
+Test Suite 'RunnerRequestsTests' started at 2026-12-13 00:59:37.848
+Test Case 'RunnerRequestsTests.testExportsAndTreadmillCalibration' started at 2026-12-13 00:59:37.848
+Test Case 'RunnerRequestsTests.testExportsAndTreadmillCalibration' passed (0.256 seconds)
+Test Case 'RunnerRequestsTests.testFuelRemindersComeOnScheduleOnLongRunsOnly' started at 2026-12-13 00:59:38.103
+Test Case 'RunnerRequestsTests.testFuelRemindersComeOnScheduleOnLongRunsOnly' passed (0.136 seconds)
+Test Case 'RunnerRequestsTests.testHeatCostAndCoolestWindow' started at 2026-12-13 00:59:38.239
+Test Case 'RunnerRequestsTests.testHeatCostAndCoolestWindow' passed (0.001 seconds)
+Test Case 'RunnerRequestsTests.testMissedRunsMoveWithoutStackingHardDays' started at 2026-12-13 00:59:38.240
+Test Case 'RunnerRequestsTests.testMissedRunsMoveWithoutStackingHardDays' passed (0.0 seconds)
+Test Case 'RunnerRequestsTests.testPlanStatsKeepMostRunningEasy' started at 2026-12-13 00:59:38.240
+Test Case 'RunnerRequestsTests.testPlanStatsKeepMostRunningEasy' passed (0.001 seconds)
+Test Case 'RunnerRequestsTests.testRearrangeAroundUnavailableDays' started at 2026-12-13 00:59:38.242
+Test Case 'RunnerRequestsTests.testRearrangeAroundUnavailableDays' passed (0.0 seconds)
+Test Case 'RunnerRequestsTests.testShoesCountMileageAndWarn' started at 2026-12-13 00:59:38.242
+Test Case 'RunnerRequestsTests.testShoesCountMileageAndWarn' passed (0.068 seconds)
+Test Suite 'RunnerRequestsTests' passed at 2026-12-13 00:59:38.310
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.462 (0.462) seconds
+Test Suite 'SensorTests' started at 2026-12-13 00:59:38.310
+Test Case 'SensorTests.testArmbandLeadsAndTheWristFillsIn' started at 2026-12-13 00:59:38.310
+Test Case 'SensorTests.testArmbandLeadsAndTheWristFillsIn' passed (0.0 seconds)
+Test Case 'SensorTests.testCadenceAndPowerTravelInTheSession' started at 2026-12-13 00:59:38.310
+Test Case 'SensorTests.testCadenceAndPowerTravelInTheSession' passed (0.007 seconds)
+Test Case 'SensorTests.testCadenceLockIsCalledOnce' started at 2026-12-13 00:59:38.317
+Test Case 'SensorTests.testCadenceLockIsCalledOnce' passed (0.0 seconds)
+Test Case 'SensorTests.testRestingHeartRateFromHealthEveryFortnight' started at 2026-12-13 00:59:38.318
+Test Case 'SensorTests.testRestingHeartRateFromHealthEveryFortnight' passed (0.001 seconds)
+Test Case 'SensorTests.testSpeedPrefersAppleThenGoodGpsAndSmooths' started at 2026-12-13 00:59:38.319
+Test Case 'SensorTests.testSpeedPrefersAppleThenGoodGpsAndSmooths' passed (0.0 seconds)
+Test Suite 'SensorTests' passed at 2026-12-13 00:59:38.319
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.009 (0.009) seconds
+Test Suite 'SessionStoreTests' started at 2026-12-13 00:59:38.319
+Test Case 'SessionStoreTests.testSaveListPruneAndRejectGarbage' started at 2026-12-13 00:59:38.319
+Test Case 'SessionStoreTests.testSaveListPruneAndRejectGarbage' passed (0.006 seconds)
+Test Suite 'SessionStoreTests' passed at 2026-12-13 00:59:38.325
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.006 (0.006) seconds
+Test Suite 'StravaExportTests' started at 2026-12-13 00:59:38.325
+Test Case 'StravaExportTests.testNameAndDescription' started at 2026-12-13 00:59:38.325
+Test Case 'StravaExportTests.testNameAndDescription' passed (0.069 seconds)
+Test Case 'StravaExportTests.testTcxIsValidAndComplete' started at 2026-12-13 00:59:38.394
+Test Case 'StravaExportTests.testTcxIsValidAndComplete' passed (0.078 seconds)
+Test Suite 'StravaExportTests' passed at 2026-12-13 00:59:38.473
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.147 (0.147) seconds
+Test Suite 'SummaryFormatTests' started at 2026-12-13 00:59:38.473
+Test Case 'SummaryFormatTests.testPaceShowsPerMile' started at 2026-12-13 00:59:38.473
+Test Case 'SummaryFormatTests.testPaceShowsPerMile' passed (0.0 seconds)
+Test Suite 'SummaryFormatTests' passed at 2026-12-13 00:59:38.473
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'UnitsTests' started at 2026-12-13 00:59:38.473
+Test Case 'UnitsTests.testNamesInMiles' started at 2026-12-13 00:59:38.473
+Test Case 'UnitsTests.testNamesInMiles' passed (0.0 seconds)
+Test Suite 'UnitsTests' passed at 2026-12-13 00:59:38.473
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'debug.xctest' passed at 2026-12-13 00:59:38.473
+	 Executed 121 tests, with 0 failures (0 unexpected) in 2.723 (2.723) seconds
+Test Suite 'All tests' passed at 2026-12-13 00:59:38.473
+	 Executed 121 tests, with 0 failures (0 unexpected) in 2.723 (2.723) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.2.4 (5ee435b15ad40ec)
+↳ Target Platform: x86_64-unknown-linux-gnu
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

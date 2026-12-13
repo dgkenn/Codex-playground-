@@ -1,0 +1,77 @@
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:9: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPrivateKey
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:10: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPublicKey
+[32mInitialize new keychain to store code signing certificates at /Users/runner/Library/codemagic-cli-tools/keychains/13-12-26__wimke16.keychain-db[0m
+Create keychain /Users/runner/Library/codemagic-cli-tools/keychains/13-12-26__wimke16.keychain-db
+Set keychain /Users/runner/Library/codemagic-cli-tools/keychains/13-12-26__wimke16.keychain-db timeout to "no timeout"
+Set keychain /Users/runner/Library/codemagic-cli-tools/keychains/13-12-26__wimke16.keychain-db to system default keychain
+Unlock keychain /Users/runner/Library/codemagic-cli-tools/keychains/13-12-26__wimke16.keychain-db
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:9: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPrivateKey
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:10: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPublicKey
+[32mFound 3 Bundle IDs matching specified filters: identifier=com.dgkenn.pacecoach, platform=IOS.[0m
+- com dgkenn pacecoach live com.dgkenn.pacecoach.live (T5MH45GXR8)
+- Pace Coach com.dgkenn.pacecoach (64J39RT7B8)
+- Pace Coach Watch com.dgkenn.pacecoach.watchkitapp (T568VQKR93)
+
+[32mFound 2 Signing Certificates matching specified filters: certificateType=DISTRIBUTION,IOS_DISTRIBUTION.[0m
+[32mFiltered out 1 Signing Certificate for given private key[0m
+- Apple Distribution: Dean Kennedy (R96B4K495V)
+
+Get Profiles for Bundle ID T5MH45GXR8
+[32mFound 1 Profile for Bundle ID T5MH45GXR8 matching specified filters: profileState=ACTIVE, profileType=IOS_APP_STORE.[0m
+Get Profiles for Bundle ID T568VQKR93
+[32mFound 1 Profile for Bundle ID T568VQKR93 matching specified filters: profileState=ACTIVE, profileType=IOS_APP_STORE.[0m
+Get Profiles for Bundle ID 64J39RT7B8
+[32mFound 1 Profile for Bundle ID 64J39RT7B8 matching specified filters: profileState=ACTIVE, profileType=IOS_APP_STORE.[0m
+
+[32mFiltered out 3 Profiles that contain Signing Certificate Apple Distribution: Dean Kennedy (R96B4K495V)[0m
+- IOS_APP_STORE com dgkenn pacecoach live ios_app_store 1797119919 (S897N43QDG)
+- IOS_APP_STORE Pace Coach Watch ios_app_store 1797119920 (PRFHSL3749)
+- IOS_APP_STORE Pace Coach ios_app_store 1797119920 (V4MTJ5DVR4)
+
+[32mSaved Signing Certificate Apple Distribution: Dean Kennedy (R96B4K495V) to /Users/runner/Library/Developer/Xcode/UserData/Certificates/DISTRIBUTION_R96B4K495V_c13r6xbx.p12[0m
+[32mSaved Profile IOS_APP_STORE com dgkenn pacecoach live ios_app_store 1797119919 (S897N43QDG) to '/Users/runner/Library/Developer/Xcode/UserData/Provisioning Profiles/IOS_APP_STORE_S897N43QDG_wf4md1vx.mobileprovision'[0m
+[32mSaved Profile IOS_APP_STORE Pace Coach Watch ios_app_store 1797119920 (PRFHSL3749) to '/Users/runner/Library/Developer/Xcode/UserData/Provisioning Profiles/IOS_APP_STORE_PRFHSL3749_b435_7fo.mobileprovision'[0m
+[32mSaved Profile IOS_APP_STORE Pace Coach ios_app_store 1797119920 (V4MTJ5DVR4) to '/Users/runner/Library/Developer/Xcode/UserData/Provisioning Profiles/IOS_APP_STORE_V4MTJ5DVR4_dnjd423q.mobileprovision'[0m
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:9: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPrivateKey
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:10: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPublicKey
+Add certificates to keychain /Users/runner/Library/codemagic-cli-tools/keychains/13-12-26__wimke16.keychain-db
+Searching for files matching /Users/runner/Library/Developer/Xcode/UserData/Certificates/*.p12
+Searching for files matching /Users/runner/Library/MobileDevice/Certificates/*.p12
+Add certificate /Users/runner/Library/Developer/Xcode/UserData/Certificates/DISTRIBUTION_R96B4K495V_c13r6xbx.p12 to keychain /Users/runner/Library/codemagic-cli-tools/keychains/13-12-26__wimke16.keychain-db
+security: SecKeychainItemImport: Unable to decode the provided data.
+1 key imported.
+1 certificate imported.
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:9: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPrivateKey
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/codemagic/models/private_key.py:10: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPublicKey
+[34mConfigure code signing settings[0m
+Searching for files matching /Users/runner/Library/Developer/Xcode/UserData/Provisioning Profiles/*.mobileprovision
+Searching for files matching /Users/runner/Library/Developer/Xcode/UserData/Provisioning Profiles/*.provisionprofile
+Searching for files matching /Users/runner/Library/MobileDevice/Provisioning Profiles/*.mobileprovision
+Searching for files matching /Users/runner/Library/MobileDevice/Provisioning Profiles/*.provisionprofile
+List available code signing certificates in keychain /Users/runner/Library/codemagic-cli-tools/keychains/13-12-26__wimke16.keychain-db
+Searching for files matching /Users/runner/work/Codex-playground-/Codex-playground-/marathon/watch/PaceCoach.xcodeproj
+[32mCompleted configuring code signing settings[0m
+ [34m- Using profile "Pace Coach ios_app_store 1797119920" [0dfe30d7-e648-4bd2-9199-7d1d55eb87a0] for target "PaceCoach" [Debug] from project "PaceCoach"[0m
+ [34m- Using profile "Pace Coach ios_app_store 1797119920" [0dfe30d7-e648-4bd2-9199-7d1d55eb87a0] for target "PaceCoach" [Release] from project "PaceCoach"[0m
+ [34m- Using profile "Pace Coach Watch ios_app_store 1797119920" [3e605aad-089d-4516-9359-e3e3f9e9b443] for target "PaceCoachWatch" [Debug] from project "PaceCoach"[0m
+ [34m- Using profile "Pace Coach Watch ios_app_store 1797119920" [3e605aad-089d-4516-9359-e3e3f9e9b443] for target "PaceCoachWatch" [Release] from project "PaceCoach"[0m
+ [34m- Using profile "com dgkenn pacecoach live ios_app_store 1797119919" [84c82302-7805-477b-a522-ccdb9c5d3caa] for target "ZoneTwoLive" [Debug] from project "PaceCoach"[0m
+ [34m- Using profile "com dgkenn pacecoach live ios_app_store 1797119919" [84c82302-7805-477b-a522-ccdb9c5d3caa] for target "ZoneTwoLive" [Release] from project "PaceCoach"[0m
+[32mGenerated options for exporting the project[0m
+ [34m- Method: app-store[0m
+ [34m- Provisioning Profiles:[0m
+     [34m- com.dgkenn.pacecoach: Pace Coach ios_app_store 1797119920[0m
+     [34m- com.dgkenn.pacecoach.watchkitapp: Pace Coach Watch ios_app_store 1797119920[0m
+     [34m- com.dgkenn.pacecoach.live: com dgkenn pacecoach live ios_app_store 1797119919[0m
+ [34m- Signing Certificate: Apple Distribution[0m
+ [34m- Signing Style: manual[0m
+ [34m- Team Id: H254LB93Z6[0m
+[32mSaved export options to /Users/runner/export_options.plist[0m
