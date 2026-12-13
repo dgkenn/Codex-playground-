@@ -24,6 +24,7 @@ struct RunDetailView: View {
     @State private var shareImage: UIImage?
     @State private var sharing = false
     @State private var showLog = false
+    @State private var explaining: SummaryMetric?
 
     private let heroH: CGFloat = 430
 
@@ -118,6 +119,9 @@ struct RunDetailView: View {
         .task(id: "\(place ?? "")|\(snap.segments[session.startedAt] != nil)") {
             shareImage = await RunShare.image(session, summary: sum, place: place, miles: coach.miles)
             if ProcessInfo.processInfo.arguments.contains("--share"), shareImage != nil { sharing = true }
+        }
+        .sheet(item: $explaining) { m in
+            MetricSheet(metric: m, session: session, comparedWith: summary?.comparedWith ?? 0).environmentObject(coach)
         }
         .sheet(isPresented: $sharing) {
             ShareRunSheet(image: shareImage, title: RunLook.title(session))
@@ -282,6 +286,7 @@ struct RunDetailView: View {
             hrChart.frame(height: 150)
             HStack(spacing: 0) {
                 ForEach(sum.heart.filter { ["maxHr", "hrr", "drift"].contains($0.key) }) { m in
+                    Button { explaining = m } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(m.title.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.6).foregroundStyle(Theme.sand.opacity(0.55))
                             .lineLimit(1).minimumScaleFactor(0.8)
@@ -290,6 +295,8 @@ struct RunDetailView: View {
                         if let ch = m.change, m.average != nil { DeltaChip(change: ch, better: m.better, onDark: true) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -350,10 +357,12 @@ struct RunDetailView: View {
         if !rest.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(rest) { m in HeartTile(metric: m, miles: coach.miles) }
+                    ForEach(rest) { m in
+                        Button { explaining = m } label: { HeartTile(metric: m, miles: coach.miles) }.buttonStyle(.plain)
+                    }
                 }
                 Text(sum.comparedWith > 0
-                     ? "Compared with the average of your previous \(sum.comparedWith) run\(sum.comparedWith == 1 ? "" : "s"). Coral is better, orange is worse."
+                     ? "Compared with the average of your previous \(sum.comparedWith) run\(sum.comparedWith == 1 ? "" : "s"). Coral is better, orange is worse. Tap any number to see how it's worked out."
                      : "Comparisons start from your second run.")
                     .font(.caption).foregroundStyle(Theme.muted).padding(.horizontal, 4)
             }

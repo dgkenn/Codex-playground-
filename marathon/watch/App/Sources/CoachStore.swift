@@ -597,6 +597,7 @@ final class CoachStore: ObservableObject {
     func pushPlan() {
         guard !AppInfo.isDemo else { return }
         Connectivity.shared.setPlan(outgoingPlan)
+        Task { @MainActor in GarminLink.shared.send(self.outgoingPlan) }
         objectWillChange.send()
     }
 

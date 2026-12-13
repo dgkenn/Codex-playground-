@@ -56,6 +56,12 @@ struct BuiltPlanView: View {
                 let monday = plan.weekStart(h.phase, h.week) ?? Date()
                 Section { header(plan: plan, meta: meta) }
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                if offset == 0 { ResponseCard() }
+                if offset == 0, meta.request.goal.distanceM != nil {
+                    Section {
+                        NavigationLink { RacePlanView() } label: { Label("Race-day plan, paced by heart", systemImage: "flag.checkered") }
+                    }
+                }
                 if offset == 0, let review = coach.lastWeekReview {
                     Section {
                         Label(review.text, systemImage: "heart.text.square").font(.subheadline)

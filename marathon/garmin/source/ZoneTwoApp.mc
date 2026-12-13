@@ -13,6 +13,7 @@ import Toybox.Activity;
 import Toybox.ActivityRecording;
 import Toybox.Application;
 import Toybox.Attention;
+import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.Position;
 import Toybox.Sensor;
@@ -28,6 +29,25 @@ class ZoneTwoApp extends Application.AppBase {
     function onStart(state as Dictionary?) as Void {
         Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE] as Array<Sensor.SensorType>);
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
+        // The Zone Two iPhone app sends the plan whenever it changes (Connect IQ Mobile SDK).
+        Communications.registerForPhoneAppMessages(method(:onPhone));
+    }
+
+    // {ceilingBpm, floorBpm, runMin, reps, walkMin, warmupMin, lagS} from the phone → the app settings.
+    function onPhone(msg as Communications.PhoneAppMessage) as Void {
+        var d = msg.data;
+        if (!(d instanceof Dictionary)) { return; }
+        var floats = ["runMin", "walkMin"] as Array<String>;
+        var numbers = ["ceilingBpm", "floorBpm", "reps", "warmupMin", "lagS"] as Array<String>;
+        for (var i = 0; i < floats.size(); i++) {
+            var v = (d as Dictionary).get(floats[i]);
+            if (v instanceof Number || v instanceof Float || v instanceof Double) { Application.Properties.setValue(floats[i], (v as Numeric).toFloat()); }
+        }
+        for (var j = 0; j < numbers.size(); j++) {
+            var n = (d as Dictionary).get(numbers[j]);
+            if (n instanceof Number || n instanceof Float || n instanceof Double) { Application.Properties.setValue(numbers[j], (n as Numeric).toNumber()); }
+        }
+        onSettingsChanged();
     }
 
     function onStop(state as Dictionary?) as Void {

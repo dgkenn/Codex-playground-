@@ -161,6 +161,7 @@ struct OnboardingView: View {
                     bullet("arrow.down.heart.fill", "Starts from the runs you've already logged in Strava, Nike, Garmin or any app that saves to Apple Health")
                     bullet("applewatch", "Coached on your wrist, with any heart-rate band")
                     bullet("leaf.fill", "Adapts to sleep, soreness and niggles")
+                    bullet("lock.open", "Your data stays yours: never paywalled, always exportable")
                 }
                 .padding(.top, 8)
             }

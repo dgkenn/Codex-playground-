@@ -14,11 +14,15 @@ options:
 packages:
   CoachCore:
     path: Core
+  # Garmin's Connect IQ Mobile SDK: the plan to the Zone Two Garmin app.
+  ConnectIQ:
+    url: https://github.com/garmin/connectiq-companion-app-sdk-ios
+    branch: main
 
 settings:
   base:
     DEVELOPMENT_TEAM: ""
-    MARKETING_VERSION: "0.13.0"
+    MARKETING_VERSION: "0.14.0"
     CURRENT_PROJECT_VERSION: "1"   # CI overwrites this with the TestFlight run number
     # Swift 5 language mode: the HealthKit and WatchConnectivity delegates here predate strict
     # concurrency, and a no-Mac loop pays ten minutes per compile error.
@@ -36,6 +40,7 @@ targets:
       - path: Live/LiveRunAttributes.swift
     dependencies:
       - package: CoachCore
+      - package: ConnectIQ
       - target: PaceCoachWatch
       - target: ZoneTwoLive
     info:
@@ -59,6 +64,12 @@ targets:
         NSBluetoothAlwaysUsageDescription: "Zone Two reads heart rate from your strap, armband or watch (Garmin, Coros, Polar, Suunto, Whoop, Amazfit) when you run with your iPhone."
         NSMotionUsageDescription: "Zone Two reads your step rate when you run with your iPhone."
         UIBackgroundModes: [location, audio, bluetooth-central]
+        # Garmin: Garmin Connect hands the chosen watch back on this scheme; the SDK checks GCM is installed.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.dgkenn.pacecoach.ciq
+            CFBundleURLSchemes: [zonetwo-ciq]
+        LSApplicationQueriesSchemes: [gcm-ciq]
+        NSBluetoothPeripheralUsageDescription: "Zone Two sends your plan to the Zone Two app on your Garmin watch."
     entitlements:
       path: App/App.entitlements
       properties:
@@ -69,6 +80,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dgkenn.pacecoach
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
+        OTHER_LDFLAGS: ["$(inherited)", "-ObjC"]
     scheme:
       testTargets:
         - PaceCoachTests

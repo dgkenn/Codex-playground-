@@ -39,12 +39,19 @@ enum LiveRun {
 
     /// A message from the watch: ["kind": "live", ...] or ["kind": "live-end"].
     static func receive(_ m: [String: Any], miles: Bool) {
-        if (m["kind"] as? String) == "live-end" { end(); return }
+        if (m["kind"] as? String) == "live-end" {
+            end()
+            LiveTrackSender.shared.update(phase: "done", rep: 0, reps: 0, distanceM: m["distanceM"] as? Double ?? 0, hr: nil,
+                                          lat: m["lat"] as? Double, lon: m["lon"] as? Double, miles: miles)
+            return
+        }
         let s = LiveRunAttributes.ContentState(
             phase: m["phase"] as? String ?? "run", rep: m["rep"] as? Int ?? 0, reps: m["reps"] as? Int ?? 0,
             blockEnds: (m["blockEnds"] as? Double).map { Date(timeIntervalSince1970: $0) },
             hr: m["hr"] as? Int, distanceM: m["distanceM"] as? Double ?? 0,
             ceiling: m["ceiling"] as? Int ?? 0, floor: m["floor"] as? Int ?? 0, miles: miles)
         if activity == nil && Activity<LiveRunAttributes>.activities.isEmpty { start(s) } else { update(s) }
+        LiveTrackSender.shared.update(phase: s.phase, rep: s.rep, reps: s.reps, distanceM: s.distanceM, hr: s.hr,
+                                      lat: m["lat"] as? Double, lon: m["lon"] as? Double, miles: miles)
     }
 }

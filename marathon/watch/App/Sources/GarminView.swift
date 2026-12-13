@@ -11,6 +11,7 @@ import CoachCore
 
 struct GarminView: View {
     @EnvironmentObject var coach: CoachStore
+    @ObservedObject private var garmin = GarminLink.shared
     @State private var importing = false
     @State private var message: String?
 
@@ -44,6 +45,17 @@ struct GarminView: View {
             }
 
             Section {
+                LabeledContent("Status", value: garmin.status)
+                Button(garmin.devices.isEmpty ? "Link my Garmin watch" : "Change watch") { garmin.chooseWatch() }
+                if !garmin.devices.isEmpty {
+                    Button("Send today's plan now") { garmin.send(coach.outgoingPlan) }
+                }
+            } header: {
+                Text("Same plan as your Apple Watch")
+            } footer: {
+                Text("Link once (Garmin Connect opens to pick the watch) and every change to your plan goes straight to the Zone Two app on your Garmin: no settings to type.")
+            }
+            Section {
                 planRow("Ceiling (bpm)", "\(Int(coach.outgoingPlan.ceilingBpm))")
                 planRow("Floor (bpm)", "\(Int(coach.outgoingPlan.floorBpm))")
                 planRow("Run block (minutes)", RunPlan.minutesText(coach.outgoingPlan.runMin))
@@ -51,9 +63,9 @@ struct GarminView: View {
                 planRow("Walk (minutes, most)", RunPlan.minutesText(coach.outgoingPlan.walkMin))
                 planRow("Warm-up walk (minutes)", RunPlan.minutesText(coach.outgoingPlan.warmupMin))
             } header: {
-                Text("Zone Two on your Garmin watch")
+                Text("Or set it by hand")
             } footer: {
-                Text("The Zone Two Garmin app coaches the same heart-rate blocks on your wrist: two strong buzzes at every run/walk change, every block a lap. In Garmin Connect go to your watch, then Activities & Apps, Zone Two, Settings, and enter these numbers; they change as you climb the ladder.")
+                Text("The Zone Two Garmin app coaches the same heart-rate blocks on your wrist: two strong buzzes at every run/walk change, every block a lap. Without linking: in Garmin Connect go to your watch, then Activities & Apps, Zone Two, Settings, and enter these numbers.")
             }
         }
         .dawnList()

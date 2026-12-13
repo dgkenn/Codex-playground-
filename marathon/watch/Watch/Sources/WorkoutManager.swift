@@ -294,7 +294,11 @@ final class WorkoutManager: NSObject, ObservableObject {
         if let pct = fusion.bandPct { coach.note(t, "heart rate from the armband \(pct)% of the time, the wrist the rest") }
         let result = coach.finish(t: t)
         self.coach = nil
-        if !AppInfo.isDemo { Connectivity.shared.sendLive(["kind": "live-end"]) }
+        if !AppInfo.isDemo {
+            var end: [String: Any] = ["kind": "live-end", "distanceM": distanceM]
+            if let c = lastCoordinate { end["lat"] = c.latitude; end["lon"] = c.longitude }
+            Connectivity.shared.sendLive(end)
+        }
         stopSensors()
         session?.end()
         let route = routeBuilder
@@ -404,6 +408,7 @@ final class WorkoutManager: NSObject, ObservableObject {
 
     private var lastLiveAt = Date.distantPast
     private var lastLivePhase: BlockPhase?
+    private var lastCoordinate: CLLocationCoordinate2D?
 
     /// The run's state for the iPhone's lock screen (Live Activity): every 5 s, and at once on a change of phase.
     private func pushLive(_ coach: RunCoach, force: Bool) {
@@ -417,6 +422,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         ]
         if let target, !paused { m["blockEnds"] = Date().addingTimeInterval(max(0, target - coach.phaseElapsed)).timeIntervalSince1970 }
         if let hr = heartRate { m["hr"] = Int(hr) }
+        if let c = lastCoordinate { m["lat"] = c.latitude; m["lon"] = c.longitude }
         Connectivity.shared.sendLive(m)
     }
 
@@ -550,6 +556,7 @@ extension WorkoutManager: CLLocationManagerDelegate {
         DispatchQueue.main.async {
             guard let coach = self.coach, !self.paused, let last = good.last else { return }
             // Every fix, at its own time, so the map follows the streets (RouteTrace keeps the good ones).
+            self.lastCoordinate = last.coordinate
             let now = Date(), t = self.activeT()
             for f in good {
                 coach.location(t: t - max(0, now.timeIntervalSince(f.timestamp)), lat: f.coordinate.latitude,

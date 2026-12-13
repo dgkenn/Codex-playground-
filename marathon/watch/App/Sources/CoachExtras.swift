@@ -179,3 +179,40 @@ extension CoachStore {
         return dropped
     }
 }
+
+// MARK: - is the training working?
+
+extension CoachStore {
+    private var responseKey: String { "zonetwo.response.\(position.phase).\(position.week)" }
+    var responseApplied: Bool { UserDefaults.standard.bool(forKey: responseKey) }
+
+    /// The last three plan weeks: runs done against planned, and how the heart responded.
+    var trainingResponse: TrainingResponse? {
+        guard let p = plan, p.meta != nil, week() != nil else { return nil }
+        let abs = absoluteWeek(position.phase, position.week)
+        guard abs >= 4, let monday = p.weekStart(position.phase, position.week) else { return nil }
+        var planned = 0, n = 0
+        for ph in p.phases { for w in ph.weeks { n += 1; if n >= abs - 3 && n < abs { planned += w.sessions.filter(\.isRun).count } } }
+        let since = monday.addingTimeInterval(-21 * 86_400)
+        let recent = runs.filter { r in DateParse.iso(r.startedAt).map { $0 >= since && $0 < monday } ?? false }
+        let prof = book.state.profile
+        let m = ProgressReport(sessions: recent, restingHr: prof.restingHr, hrMax: prof.hrMax).runs.sorted { $0.date < $1.date }
+        return TrainingResponse.assess(done: min(planned, recent.count), planned: planned,
+                                       beatsPerMile: m.compactMap(\.beatsPerMile), drift: m.compactMap(\.driftPct),
+                                       readinessLow: book.readiness().band == .strained)
+    }
+
+    func applyResponse() {
+        guard let r = trainingResponse, let w = week() else { return }
+        let today = TrainingPlan.dayIndex(Date())
+        for s in TrainingResponse.apply(w.sessions, factor: r.factor) where s.day >= today {
+            replaceSession(phase: position.phase, week: position.week, day: s.day, with: s)
+        }
+        UserDefaults.standard.set(true, forKey: responseKey)
+        DiagnosticsLog.shared.record("plan", "response \(r.verdict.rawValue) ×\(r.factor) applied to this week")
+        objectWillChange.send()
+    }
+
+    /// The plan's last week is behind us.
+    var planFinished: Bool { plan?.meta != nil && week() == nil }
+}

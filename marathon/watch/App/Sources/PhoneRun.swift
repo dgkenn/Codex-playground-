@@ -94,6 +94,8 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
         coach = nil
         running = false
         LiveRun.end()
+        LiveTrackSender.shared.update(phase: "done", rep: 0, reps: 0, distanceM: distanceM, hr: nil,
+                                      lat: lastFix?.coordinate.latitude, lon: lastFix?.coordinate.longitude, miles: CoachStore.shared.miles)
         _ = try? Sessions.store.save(s)
         finished = s
         DiagnosticsLog.shared.record("phone-run", "saved \(s.startedAt): \(s.stats.distanceM) m, HR coverage \(s.stats.hrCoveragePct)%")
@@ -118,7 +120,10 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
         phase = c.phase; rep = c.rep; phaseElapsed = c.phaseElapsed; noSensor = c.noSensor
         if Date().timeIntervalSince(lastLive) >= 5 {
             lastLive = Date()
-            LiveRun.update(liveState(miles: CoachStore.shared.miles))
+            let st = liveState(miles: CoachStore.shared.miles)
+            LiveRun.update(st)
+            LiveTrackSender.shared.update(phase: st.phase, rep: st.rep, reps: st.reps, distanceM: distanceM, hr: st.hr,
+                                          lat: lastFix?.coordinate.latitude, lon: lastFix?.coordinate.longitude, miles: st.miles)
         }
     }
 

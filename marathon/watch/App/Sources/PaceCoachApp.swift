@@ -29,6 +29,8 @@ struct PaceCoachApp: App {
                 .onChange(of: sync.sessionsChanged) { coach.reload(); DataSync.shared.sync(coach, force: true); StravaSync.shared.uploadPending(coach) }
                 .onChange(of: sync.logsChanged) { DataSync.shared.sync(coach, force: true) }
                 .onChange(of: scenePhase) { _, p in if p == .active { DataSync.shared.sync(coach) } }
+                .onOpenURL { url in _ = GarminLink.shared.handle(url) }
+                .task { GarminLink.shared.setUp() }
         }
     }
 }

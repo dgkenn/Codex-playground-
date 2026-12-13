@@ -14,6 +14,10 @@ struct MoreView: View {
     var body: some View {
         List {
             Section {
+                NavigationLink { PromiseView() } label: { Label("Our promise: your data, free forever", systemImage: "lock.open") }
+                NavigationLink { ShareCoachView() } label: { Label("Share with coach, club or family", systemImage: "person.2") }
+            }
+            Section {
                 NavigationLink { HeartLimitsView() } label: { Label("Heart-rate limits", systemImage: "heart.circle") }
                 NavigationLink { ProfileView() } label: { Label("Profile", systemImage: "person.crop.circle") }
                 NavigationLink { NigglesView() } label: { Label("Niggles", systemImage: "bandage") }
