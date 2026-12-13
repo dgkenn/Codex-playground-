@@ -48,8 +48,11 @@ the repo root) before changing anything.
 - Runs: Garmin Connect → Apple Health → `HealthImport` (More → Garmin explains the toggle; `GarminView`).
 - Watch app: `marathon/garmin` (Connect IQ, Monkey C; `Blocks.mc` ports `HrBlocks.swift`, keep in step), built by
   `.github/workflows/garmin.yml` with the SDK manager CLI; needs secrets `GARMIN_USERNAME`/`GARMIN_PASSWORD` (device
-  files need a login; the public SDK zip has none), optional `GARMIN_DEVELOPER_KEY`. Plan set in Garmin Connect app
-  settings for now; next: Connect IQ mobile SDK on iOS for plan → watch and runs → phone.
+  files need a login; the public SDK zip has none), optional `GARMIN_DEVELOPER_KEY`.
+- Plan → Garmin: `GarminLink` (Connect IQ Mobile SDK, SPM `garmin/connectiq-companion-app-sdk-ios`, `-ObjC`, URL scheme
+  `zonetwo-ciq`, `gcm-ciq` query scheme). More → Garmin → Link opens Garmin Connect to pick the watch; every
+  `pushPlan` sends `{ceilingBpm, floorBpm, runMin, reps, walkMin, warmupMin, lagS}`; the Garmin app's `onPhone`
+  writes them to its properties. Garmin's workout calendar (Training API) needs Garmin business approval: not built.
 
 ## Strava
 - `StravaSync` (More → Strava): the athlete's own Strava API app (client ID + secret in the Keychain, callback
@@ -58,6 +61,13 @@ the repo root) before changing anything.
   automatically after each run; "View on Strava" on the summary. Before launch: a small server to hold the secret.
 
 ## Shipped
+- 0.14.0: the open coach (Garmin deep dive's five). Promise "never paywalled, always exportable" (`PromiseView`, onboarding).
+  Every number explained: `MetricInfo` (how, inputs, confidence from HR coverage and comparison count) → `MetricSheet`
+  with its trend, from the run summary. One plan on Garmin (`GarminLink`). Past week 8: `TrainingResponse` (done vs
+  planned over 3 weeks, beats per mile, drift, readiness → ×1.05 / hold / ×0.9 on the next weeks, `ResponseCard`);
+  race day by heart (`RacePacing`: caps 84/88/91/95% max +2 after halfway, free finish; `RacePlanView` → WorkoutKit).
+  Free sharing (`ShareCoachView`): plan as calendar (`PlanCalendar.ics`), week image, CSV, opt-in live tracking via
+  ntfy.sh (`LiveTrack`, private random topic, `LiveTrackSender` from the watch's live updates or the phone run).
 - 0.13.0 also: any wearable. No-sensor mode (`RunCoach.noSensor` after 60 s without a reading: blocks on the clock, cue `.noSensor`, a `.talkCheck` mid-block, judged by feel `Progression.judgeByFeel`, recorder `governedBy` "time" under 50% HR, route coloured running/walking, summary hides the heart). Run with iPhone (`PhoneRun`, `PhoneRunView`: GPS, any BLE HR sensor via `HeartBand` (now in Shared, with `Voice`), background location/audio/Bluetooth, Live Activity). Strava import (`StravaSync.importRuns`: streams → `HealthImport.session`, via "Strava") for Fitbit/Samsung/Coros/Suunto. Watch: double-tap gesture skips the warm-up (watchOS 11), battery saver GPS. Garmin deep dive: Running USA 2026 Garmin 60% / Apple 25.5%; Runalyze 78% Garmin.
 - 0.13.0 (unreleased), runner requests (research: Garmin forums, LetsRun, Strava ideas, HN; Reddit blocks the crawler):
   fuelling reminders (`Fuel`: settings → `RunPlan.fuelEveryMin/StartMin/Grams`, cue `.fuel`, double `.success` haptic; WorkoutKit long runs split into a step per gel via `StructuredWorkout.fuelled`); heat (`Heat`: temp+dew-point °F rule, coolest window; Open-Meteo at the last run's start rounded to 0.1°, no location permission; Today card); treadmill (watch toggle → indoor workout, no GPS/out-and-back, surface "treadmill"; `Treadmill.calibrated` + learned factor applied to new treadmill runs); `Flex` (missed sessions move-or-drop without stacking hard days, ease back after ≥10 days off, re-place the week around unavailable days); shoes (`ShoeBook`, defaults per session type, several per run, wear alerts); exports (`RunExport` GPX/CSV, all-runs CSV); plan shape (`PlanStats` weekly volume, planned vs actual easy %); Live Activity (`Live/` widget extension `com.dgkenn.pacecoach.live`, `LiveRun`; starts on Start on watch, watch `sendLive` every 5 s).
