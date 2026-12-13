@@ -60,6 +60,24 @@ the repo root) before changing anything.
   watch runs uploaded as TCX (`StravaExport`: a lap per block, HR, GPS, cadence, power, heart-led description),
   automatically after each run; "View on Strava" on the summary. Before launch: a small server to hold the secret.
 
+## Signal quality (heart rate and GPS, 0.14)
+- Heart rate: `HrFusion` (armband vs wrist) → `HrCleaner` (spikes held unless the new level holds 5 s; cadence lock
+  held ≤ 60 s; 1-D Kalman, band R 4 / wrist R 16; quality 1 / 0.8 / 0.6 settling / 0.4 spike / 0.3 lock) → coach and
+  recorder (`hrq` 0–100 per grid point, `stats.hrGoodPct`). Stored runs: `CompactSession.cleanHr` / `.cleaned()`
+  (Hampel ±3, cadence lock) — every analysis (Progress, HrLimits drift/max, Power, RouteHeart, exports, Strava,
+  the HR chart) reads it, so old and imported runs improve too.
+- Beats: `RRClean` = Lipponen & Tarvainen 2019 (as NeuroKit2/Kubios); `Dfa.alpha1` on corrected beats, ≤ 5% corrected;
+  dfa rows `[t, hr, α1, artefact %, optical]`; optical armbands (Verity Sense) weigh ×1.7 sd in `HrLimits`.
+- GPS: `GpsKalman` (constant velocity, local metres; fixes σ = acc/1.5, Doppler speed + course, χ² 13.8 gate,
+  restart after 6 rejects, `still` when no steps + Apple speed < 0.3, `speedHint` from `StrideModel` when no fix 3 s,
+  `breakSegment` on resume) → RTS smoother at the finish → route (Douglas–Peucker 2 m) and distance along it.
+  `DistanceFusion.combine` weighs the line (1% + 10% × uncovered) against Apple's distance (1.5%) or the iPhone
+  pedometer (4%); `reshape` gives the per-second distance its shape; splits interpolated. `stats.gpsCoveragePct`,
+  `distanceBy`; the run log says how (`distance … from the …`). Pace: `SpeedFilter` inverse-variance of filter,
+  Doppler, Apple and stride speeds. Stride learned per device (`StrideStore`).
+- Tests with simulated noisy runs: `SignalQualityTests`. Tune from real runs via Sync for Claude (the log lines
+  "heart-rate quality …", "distance … GPS line … watch …").
+
 ## Shipped
 - 0.14.0: the open coach (Garmin deep dive's five). Promise "never paywalled, always exportable" (`PromiseView`, onboarding).
   Every number explained: `MetricInfo` (how, inputs, confidence from HR coverage and comparison count) → `MetricSheet`

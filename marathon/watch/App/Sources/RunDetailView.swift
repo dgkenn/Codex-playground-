@@ -26,13 +26,23 @@ struct RunDetailView: View {
     @State private var showLog = false
     @State private var explaining: SummaryMetric?
 
+    /// How clean the run's signals were: heart-rate quality, GPS coverage, where the distance came from.
+    private var signalLine: String? {
+        let st = session.stats
+        var parts: [String] = []
+        if let g = st.hrGoodPct { parts.append("Heart rate \(g)% clean" + ((st.hrBandPct ?? 0) >= 50 ? " (armband)" : "")) }
+        if let c = st.gpsCoveragePct { parts.append("GPS \(c)% covered") }
+        if let by = st.distanceBy { parts.append("distance from the \(by)") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private let heroH: CGFloat = 430
 
     private struct Point: Identifiable { let id: Int; let t: Double; let v: Double }
     private struct Span: Identifiable { let id: Int; let start: Double; let end: Double }
 
     private var hrPoints: [Point] {
-        zip(session.t, session.hr).enumerated().compactMap { i, p in p.1.map { Point(id: i, t: Double(p.0) / 60, v: Double($0)) } }
+        zip(session.t, session.cleanHr).enumerated().compactMap { i, p in p.1.map { Point(id: i, t: Double(p.0) / 60, v: Double($0)) } }
     }
 
     private var altPoints: [Point] {
@@ -365,6 +375,10 @@ struct RunDetailView: View {
                      ? "Compared with the average of your previous \(sum.comparedWith) run\(sum.comparedWith == 1 ? "" : "s"). Coral is better, orange is worse. Tap any number to see how it's worked out."
                      : "Comparisons start from your second run.")
                     .font(.caption).foregroundStyle(Theme.muted).padding(.horizontal, 4)
+                if let line = signalLine {
+                    Label(line, systemImage: "waveform.path.ecg")
+                        .font(.caption).foregroundStyle(Theme.muted).padding(.horizontal, 4)
+                }
             }
         }
     }

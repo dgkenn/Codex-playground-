@@ -62,7 +62,8 @@ public struct RunMetrics: Equatable, Sendable, Identifiable {
     /// Too short to say anything (a false start, a 2-second save).
     public static let minimumS = 300
 
-    public static func of(_ s: CompactSession, restingHr: Double, hrMax: Double) -> RunMetrics? {
+    public static func of(_ raw: CompactSession, restingHr: Double, hrMax: Double) -> RunMetrics? {
+        let s = raw.cleaned()
         guard let date = DateParse.iso(s.startedAt), s.t.count >= 2 else { return nil }
         let lastT = s.t.last ?? 0
         let duration = s.stats.durationS > 0 ? s.stats.durationS : lastT

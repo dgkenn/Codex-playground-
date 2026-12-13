@@ -10,7 +10,8 @@ public enum RunExport {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f.string(from: d)
     }
 
-    public static func gpx(_ s: CompactSession) -> String {
+    public static func gpx(_ raw: CompactSession) -> String {
+        let s = raw.cleaned()
         let start = DateParse.iso(s.startedAt) ?? Date(timeIntervalSince1970: 0)
         var x = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -37,7 +38,8 @@ public enum RunExport {
         return abs(Double(s.t[best]) - t) <= 10 ? s.hr[best] : nil
     }
 
-    public static func csv(_ s: CompactSession) -> String {
+    public static func csv(_ raw: CompactSession) -> String {
+        let s = raw.cleaned()
         let start = DateParse.iso(s.startedAt) ?? Date(timeIntervalSince1970: 0)
         let dist = StravaExport.distances(s)
         let labels = s.labels.sorted { $0.t < $1.t }

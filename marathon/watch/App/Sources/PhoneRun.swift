@@ -38,6 +38,14 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let pedometer = CMPedometer()
     private var cadence: Double?
     private var lastLive = Date.distantPast
+    // The same signal chain as the watch: heart rate cleaned (spikes held, Kalman blend, a quality per
+    // second), every GPS fix into the Kalman filter, pace fused from the filter, Doppler and stride.
+    private var fusion = HrFusion()
+    private var cleaner = HrCleaner()
+    private var speedFilter = SpeedFilter()
+    private var strideModel = StrideStore.load()
+    private var pedometerM: Double?
+    private var lastBandAt: Date?
 
     override init() {
         super.init()
@@ -58,6 +66,8 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
         if WorkoutManagerSettings.outAndBack { c.homeGuide = HomeGuide() }
         coach = c
         t = 0; distanceM = 0; lastFix = nil; heartRate = nil; paceMps = nil; finished = nil; noSensor = false
+        fusion = HrFusion(); cleaner = HrCleaner(); speedFilter = SpeedFilter(); strideModel = StrideStore.load()
+        pedometerM = nil; lastBandAt = nil
         running = true; paused = false
         phase = c.phase; rep = c.rep
         location.allowsBackgroundLocationUpdates = true
@@ -66,8 +76,11 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
         location.startUpdatingLocation()
         if CMPedometer.isCadenceAvailable() {
             pedometer.startUpdates(from: Date()) { [weak self] d, _ in
-                guard let c = d?.currentCadence?.doubleValue else { return }
-                Task { @MainActor in self?.cadence = c * 60 }
+                let c = d?.currentCadence?.doubleValue, m = d?.distance?.doubleValue
+                Task { @MainActor in
+                    self?.cadence = c.map { $0 * 60 }
+                    if let m { self?.pedometerM = m }
+                }
             }
         }
         Voice.shared.say(p.warmupMin > 0 ? "Walk \(RunPlan.minutesText(p.warmupMin)) minutes to warm up." : "Run.")
@@ -78,6 +91,7 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func togglePause() {
         paused.toggle()
+        if !paused { coach?.recorder.gps.breakSegment() }
         Voice.shared.say(paused ? "Paused." : "Resumed.")
         coach?.note(t, paused ? "paused" : "resumed")
     }
@@ -90,6 +104,11 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
         location.stopUpdatingLocation()
         location.allowsBackgroundLocationUpdates = false
         pedometer.stopUpdates()
+        c.recorder.hrBandPct = fusion.bandPct
+        c.recorder.hrGoodPct = cleaner.goodPct
+        // The pedometer's distance is the independent check on the GPS line (σ ~4%).
+        if let m = pedometerM, m > 0 { c.recorder.independentDistanceM = m; c.recorder.independentSigma = 0.04 }
+        StrideStore.save(strideModel)
         let s = c.finish(t: t)
         coach = nil
         running = false
@@ -114,9 +133,31 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let c = coach, !paused else { return }
         t += 1
         let band = HeartBand.shared
-        let fresh = band.lastAt.map { Date().timeIntervalSince($0) <= 10 } ?? false
-        heartRate = fresh ? band.bpm : nil
-        for cue in c.tick(t: t, hr: heartRate, distanceM: distanceM, speedMps: paceMps, cadence: cadence) { play(cue) }
+        if let at = band.lastAt, at != lastBandAt, let bpm = band.bpm {
+            lastBandAt = at
+            fusion.band(bpm, at: t - max(0, Date().timeIntervalSince(at)))
+        }
+        let (clean, note) = cleaner.step(t: t, reading: fusion.read(at: t).reading, cadence: cadence)
+        heartRate = clean?.bpm
+        if let note { c.note(t, note) }
+        // GPS filter between fixes, stride, and the fused pace.
+        let gps = c.recorder.gps
+        if let cad = cadence, let sv = strideModel.speed(cadence: cad) { speedFilter.stride(sv, at: t) }
+        let fixAge = gps.lastFixT.map { t - $0 } ?? .infinity
+        if gps.hasState {
+            if (cadence ?? 0) < 20, (gps.speed ?? 0) < 0.6 { gps.still(at: t) }
+            else if fixAge > 3, let cad = cadence, let sv = strideModel.speed(cadence: cad) { gps.speedHint(sv, sigma: SpeedFilter.strideSigma, at: t) }
+            if let v = gps.speed, let sg = gps.speedSigma {
+                if fixAge <= 3 { speedFilter.kalman(v, sigma: sg, at: t) }
+                if fixAge <= 2, sg < 0.2, let cad = cadence { strideModel.learn(speed: v, cadence: cad) }
+            }
+            distanceM = max(distanceM, gps.distanceM)
+        } else if let m = pedometerM {
+            distanceM = max(distanceM, m)
+        }
+        paceMps = speedFilter.value(at: t, fallback: c.recorder.currentSpeed())
+        for cue in c.tick(t: t, hr: heartRate, distanceM: distanceM, speedMps: paceMps, cadence: cadence,
+                          hrQuality: clean?.quality) { play(cue) }
         phase = c.phase; rep = c.rep; phaseElapsed = c.phaseElapsed; noSensor = c.noSensor
         if Date().timeIntervalSince(lastLive) >= 5 {
             lastLive = Date()
@@ -150,14 +191,13 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         Task { @MainActor in
             guard running, !paused else { return }
-            for f in locations where f.horizontalAccuracy >= 0 && f.horizontalAccuracy <= 25 {
-                if let last = lastFix {
-                    let d = f.distance(from: last)
-                    if d >= 2 && d < 100 { distanceM += d }
-                }
+            let now = Date()
+            for f in locations where f.horizontalAccuracy >= 0 && f.horizontalAccuracy <= GpsKalman.maxAccuracyM {
                 lastFix = f
-                if f.speed >= 0 { paceMps = f.speed }
-                coach?.location(t: t, lat: f.coordinate.latitude, lon: f.coordinate.longitude, accuracyM: f.horizontalAccuracy)
+                let ft = t - max(0, now.timeIntervalSince(f.timestamp))
+                if f.speed >= 0 { speedFilter.gps(f.speed, accuracy: f.speedAccuracy, at: ft) }
+                coach?.location(GpsFix(t: ft, lat: f.coordinate.latitude, lon: f.coordinate.longitude, accuracyM: f.horizontalAccuracy,
+                                       speed: f.speed, speedAccuracy: f.speedAccuracy, course: f.course, courseAccuracy: f.courseAccuracy))
             }
         }
     }

@@ -73,7 +73,7 @@ public enum HrLimits {
     public static func observedMax(_ sessions: [CompactSession]) -> Double? {
         var best: Double?
         for s in sessions where s.stats.hrCoveragePct >= 80 {
-            let hr = s.hr
+            let hr = s.cleanHr
             guard hr.count >= 3 else { continue }
             for i in 2..<hr.count {
                 guard let a = hr[i - 2], let b = hr[i - 1], let c = hr[i], max(a, b, c) - min(a, b, c) <= 6 else { continue }
@@ -130,6 +130,10 @@ public enum HrLimits {
         for s in sessions {
             guard let at = DateParse.iso(s.startedAt) else { continue }
             let labels = RunMetrics.labelSeries(s)
+            let cleanHr = s.cleanHr
+            // Heart rate that was often held or guessed says less about drift.
+            let quality = Double(s.hrGoodPct) / 100
+            guard quality >= 0.6 else { continue }
             var seg: [(hr: Double, v: Double)] = [], segStart: Int?
             func flush(_ endT: Int) {
                 defer { seg = []; segStart = nil }
@@ -142,13 +146,14 @@ public enum HrLimits {
                 let a = ef(seg[..<half]), b = ef(seg[half...])
                 let drift = (a - b) / a * 100
                 let hr = seg.reduce(0) { $0 + $1.hr } / Double(seg.count)
-                let (bpm, sd, word): (Double, Double, String) = drift < 3.5 ? (hr + 3, 6, "held steady") : drift > 5 ? (hr - 4, 6, "drifted") : (hr, 5, "drifted a little")
+                let (bpm, sd0, word): (Double, Double, String) = drift < 3.5 ? (hr + 3, 6, "held steady") : drift > 5 ? (hr - 4, 6, "drifted") : (hr, 5, "drifted a little")
+                let sd = sd0 / max(0.6, quality)
                 out.append(LimitObservation(kind: "drift", at: at, bpm: bpm, sd: sd,
                                             note: String(format: "%@ at %d bpm for %d min (%.1f%%)", word, Int(hr), (endT - st) / 60, drift)))
             }
             for i in 0..<s.t.count {
                 let running = labels[i] == "run" || (s.fromHealth && labels[i] == "run")
-                if running, let h = s.hr[i], h > 60, let v = s.spd[i], v >= 15 {
+                if running, let h = cleanHr[i], h > 60, let v = s.spd[i], v >= 15 {
                     if segStart == nil { segStart = s.t[i] }
                     seg.append((Double(h), Double(v) / 10))
                 } else if segStart != nil, !running {
@@ -164,7 +169,11 @@ public enum HrLimits {
     public static func dfaObservation(_ sessions: [CompactSession]) -> LimitObservation? {
         let recent = sessions.filter { ($0.dfa?.count ?? 0) > 0 }.sorted { $0.startedAt > $1.startedAt }.prefix(6)
         let all: [[Double]] = recent.flatMap { $0.dfa ?? [] }
-        let pts: [[Double]] = all.filter { $0.count == 3 && $0[2] > 0.3 && $0[2] < 1.5 && $0[1] > 80 }
+        // [t, hr, α1] or, from 0.15, [t, hr, α1, artefact %, optical 0/1]: windows with more than 5%
+        // corrected beats are left out; an optical armband's pulse intervals (Verity Sense, OH1) are not
+        // validated for DFA-α1 the way a chest strap's ECG beats are, so they count for less.
+        let pts: [[Double]] = all.filter { $0.count >= 3 && $0[2] > 0.3 && $0[2] < 1.5 && $0[1] > 80 && ($0.count < 4 || $0[3] <= 5) }
+        let optical = pts.filter { $0.count >= 5 && $0[4] > 0 }.count * 2 > pts.count
         guard pts.count >= 10, let newest = recent.first.flatMap({ DateParse.iso($0.startedAt) }) else { return nil }
         let xs: [Double] = pts.map { $0[1] }, ys: [Double] = pts.map { $0[2] }
         let mx: Double = xs.reduce(0, +) / Double(xs.count), my: Double = ys.reduce(0, +) / Double(ys.count)
@@ -180,8 +189,10 @@ public enum HrLimits {
         let r2 = sxy * sxy / (sxx * syy)
         let spans = ys.min()! < 0.85 && ys.max()! > 0.65
         guard hr > xs.min()! - 10, hr < xs.max()! + 10 else { return nil }
-        return LimitObservation(kind: "dfa", at: newest, bpm: hr, sd: spans && r2 >= 0.5 ? 3 : 6,
-                                note: String(format: "heart-rate variability (DFA-α1) crossed 0.75 at %d bpm", Int(hr.rounded())))
+        let sd: Double = (spans && r2 >= 0.5 ? 3 : 6) * (optical ? 1.7 : 1)
+        return LimitObservation(kind: "dfa", at: newest, bpm: hr, sd: sd,
+                                note: String(format: "heart-rate variability (DFA-α1) crossed 0.75 at %d bpm%@", Int(hr.rounded()),
+                                             optical ? " (optical armband: weighed lightly)" : ""))
     }
 
     // MARK: the estimate
@@ -288,17 +299,16 @@ public enum HrLimits {
 /// α1 near 1 at rest and easy effort, falling through 0.75 at the aerobic threshold and toward 0.5 at
 /// the second threshold (Rogers et al. 2021). Artifacts above 5% make the window unusable.
 public enum Dfa {
-    /// Clean RR intervals (ms): plausible, and within 20% of the local median. Nil when too many are bad.
+    /// RR intervals (ms) corrected with `RRClean` (Lipponen & Tarvainen); nil when more than 5% needed
+    /// correcting (α1 shifts with artefacts above that: Rogers et al. 2021).
     public static func clean(_ rr: [Double]) -> [Double]? {
         guard rr.count >= 30 else { return nil }
-        var out: [Double] = [], bad = 0
-        for i in rr.indices {
-            let lo = max(0, i - 2), hi = min(rr.count - 1, i + 2)
-            let local = Array(rr[lo...hi]).sorted()[(hi - lo) / 2]
-            if rr[i] < 250 || rr[i] > 2000 || abs(rr[i] - local) > 0.2 * local { bad += 1 } else { out.append(rr[i]) }
-        }
-        return Double(bad) / Double(rr.count) <= 0.05 ? out : nil
+        let r = RRClean.correct(rr)
+        return r.artifactPct <= 5 ? r.rr : nil
     }
+
+    /// Share of beats that needed correcting, percent.
+    public static func artifactPct(_ rr: [Double]) -> Double { RRClean.correct(rr).artifactPct }
 
     public static func alpha1(_ rrRaw: [Double]) -> Double? {
         guard let rr = clean(rrRaw), rr.count >= 64 else { return nil }

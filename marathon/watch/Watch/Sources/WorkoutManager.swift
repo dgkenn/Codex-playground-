@@ -28,7 +28,12 @@ final class WorkoutManager: NSObject, ObservableObject {
     private let altimeter = CMAltimeter()
     private let pedometer = CMPedometer()
     private var fusion = HrFusion()
+    /// Spikes, cadence lock, a Kalman blend and a quality for every second (CoachCore.HrCleaner).
+    private var cleaner = HrCleaner()
     private var speedFilter = SpeedFilter()
+    /// Metres per step, learned on good GPS (CoachCore.StrideModel): pace and distance under trees.
+    private var strideModel = StrideStore.load()
+    private var appleSpeed: (v: Double, at: Double)?
     private var cadence: (spm: Double, at: Date)?
     /// Beat-to-beat intervals from a chest strap: (run time, ms), the last few minutes.
     private var rrBuffer: [(t: Double, ms: Double)] = []
@@ -146,7 +151,10 @@ final class WorkoutManager: NSObject, ObservableObject {
         hrSource = nil
         cadenceSpm = nil
         fusion = HrFusion()
+        cleaner = HrCleaner()
         speedFilter = SpeedFilter()
+        strideModel = StrideStore.load()
+        appleSpeed = nil
         cadence = nil
         power = nil
         rrBuffer = []
@@ -268,6 +276,7 @@ final class WorkoutManager: NSObject, ObservableObject {
             pausedAt = nil
             paused = false
             session?.resume()
+            coach?.recorder.gps.breakSegment()          // where you walked while paused is not distance
             coach?.note(activeT(), "resumed")
             banner = "Resumed"
             WKInterfaceDevice.current().play(.start)
@@ -291,7 +300,15 @@ final class WorkoutManager: NSObject, ObservableObject {
         let now = Date()
         let t = AppInfo.isDemo ? demoT : activeT(now)
         coach.recorder.hrBandPct = fusion.bandPct
+        coach.recorder.hrGoodPct = cleaner.goodPct
+        if distanceM > 0 { coach.recorder.independentDistanceM = distanceM }   // Apple's own (GPS + motion)
         if let pct = fusion.bandPct { coach.note(t, "heart rate from the armband \(pct)% of the time, the wrist the rest") }
+        if let g = cleaner.goodPct {
+            coach.note(t, "heart-rate quality \(g)% good; \(cleaner.spikes) spike\(cleaner.spikes == 1 ? "" : "s") held"
+                       + (cleaner.locks > 0 ? ", cadence lock \(cleaner.locks)× (\(Int(cleaner.lockS)) s held)" : ""))
+        }
+        if let r = strideModel.runM { coach.note(t, String(format: "stride %.2f m running", r) + (strideModel.walkM.map { String(format: ", %.2f m walking", $0) } ?? "")) }
+        StrideStore.save(strideModel)
         let result = coach.finish(t: t)
         self.coach = nil
         if !AppInfo.isDemo {
@@ -352,11 +369,13 @@ final class WorkoutManager: NSObject, ObservableObject {
         if paused { return }
         let t: Double
         var hr: Double?
+        var hrQuality: Double?
         var speed: Double?
         if AppInfo.isDemo {
             demoT += 1
             t = demoT
             hr = demoHeartRate(coach)
+            hrQuality = 1
             heartRate = hr
             hrSource = .band
             distanceM += coach.phase == .run ? 2.2 : 1.5
@@ -364,9 +383,16 @@ final class WorkoutManager: NSObject, ObservableObject {
             speed = coach.phase == .run ? 2.2 : 1.5
         } else {
             t = activeT()
+            let spmNow = cadence.flatMap { Date().timeIntervalSince($0.at) <= 10 ? $0.spm : nil }
             let (reading, note) = fusion.read(at: t)
-            hr = reading?.bpm
-            heartRate = reading?.bpm
+            let (clean, cleanNote) = cleaner.step(t: t, reading: reading, cadence: spmNow)
+            hr = clean?.bpm
+            hrQuality = clean?.quality
+            heartRate = clean?.bpm
+            if let cleanNote {
+                coach.note(t, cleanNote)
+                DiagnosticsLog.shared.record("hr", cleanNote)
+            }
             if let reading {
                 if hrSource != reading.source {
                     if hrSource != nil { coach.note(t, "heart rate now from the \(reading.source == .band ? "armband" : "wrist")") }
@@ -379,6 +405,7 @@ final class WorkoutManager: NSObject, ObservableObject {
                 coach.note(t, note)
                 DiagnosticsLog.shared.record("hr", note)
             }
+            feedGpsFilter(coach, t: t, spm: spmNow)
             speed = speedFilter.value(at: t, fallback: coach.recorder.currentSpeed())
         }
         let now = Date()
@@ -389,11 +416,13 @@ final class WorkoutManager: NSObject, ObservableObject {
         if t - lastDfaT >= 30, let h = hr {
             lastDfaT = t
             let window = rrBuffer.filter { t - $0.t <= 120 }.map(\.ms)
-            if window.count >= 100, let a = Dfa.alpha1(window) { coach.dfa(t: t, hr: h, alpha1: a) }
+            if window.count >= 100, let a = Dfa.alpha1(window) {
+                coach.dfa(t: t, hr: h, alpha1: a, artifactPct: Dfa.artifactPct(window), optical: HeartBand.shared.isOptical)
+            }
         }
         elapsed = t
         for cue in coach.tick(t: t, hr: hr, distanceM: distanceM, altitudeM: altitudeM,
-                              speedMps: speed, cadence: spm, powerW: watts) { play(cue) }
+                              speedMps: speed, cadence: spm, powerW: watts, hrQuality: hrQuality) { play(cue) }
         phase = coach.phase
         rep = coach.rep
         phaseElapsed = coach.phaseElapsed
@@ -404,6 +433,25 @@ final class WorkoutManager: NSObject, ObservableObject {
         gradePct = coach.currentGrade.map { Int(($0 * 100).rounded()) }
         refreshDisplay()
         pushLive(coach, force: coach.phase != lastLivePhase)
+    }
+
+    /// The GPS filter between fixes: stopped (no steps, Apple says still) holds it in place; under trees
+    /// the learned stride carries the pace; on good GPS the stride keeps learning. Its speed feeds the face.
+    private func feedGpsFilter(_ coach: RunCoach, t: Double, spm: Double?) {
+        let gps = coach.recorder.gps
+        if let c = spm, let sv = strideModel.speed(cadence: c) { speedFilter.stride(sv, at: t) }
+        guard !indoor, gps.hasState else { return }
+        let fixAge = gps.lastFixT.map { t - $0 } ?? .infinity
+        let apple = appleSpeed.flatMap { t - $0.at <= 6 ? $0.v : nil }
+        if (spm ?? 0) < 20, let a = apple, a < 0.3, (gps.speed ?? 0) < 1 {
+            gps.still(at: t)
+        } else if fixAge > 3, let c = spm, let sv = strideModel.speed(cadence: c) {
+            gps.speedHint(sv, sigma: SpeedFilter.strideSigma, at: t)
+        }
+        if let v = gps.speed, let sg = gps.speedSigma {
+            if fixAge <= 3 { speedFilter.kalman(v, sigma: sg, at: t) }
+            if fixAge <= 2, sg < 0.2, let c = spm { strideModel.learn(speed: v, cadence: c) }
+        }
     }
 
     private var lastLiveAt = Date.distantPast
@@ -542,25 +590,32 @@ enum Outbox {
 
 extension WorkoutManager: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        let good = locations.filter { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 50 }
-        guard !good.isEmpty else { return }
+        // Everything to ±65 m goes to the GPS filter, weighed by its own accuracy; the route builder for
+        // Health gets the ±50 m ones.
+        let usable = locations.filter { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= GpsKalman.maxAccuracyM }
+        let good = usable.filter { $0.horizontalAccuracy <= 50 }
+        guard !usable.isEmpty else { return }
         if let last = good.last, last.speed >= 0 {
             DispatchQueue.main.async {
                 guard self.running, !self.paused else { return }
                 self.speedFilter.gps(last.speed, accuracy: last.speedAccuracy, at: self.activeT())
             }
         }
-        routeBuilder?.insertRouteData(good) { _, error in
-            if let error { DiagnosticsLog.shared.record("gps", "route insert: \(error.localizedDescription)") }
+        if !good.isEmpty {
+            routeBuilder?.insertRouteData(good) { _, error in
+                if let error { DiagnosticsLog.shared.record("gps", "route insert: \(error.localizedDescription)") }
+            }
         }
         DispatchQueue.main.async {
-            guard let coach = self.coach, !self.paused, let last = good.last else { return }
-            // Every fix, at its own time, so the map follows the streets (RouteTrace keeps the good ones).
+            guard let coach = self.coach, !self.paused, let last = usable.last else { return }
+            // Every fix at its own time, with its Doppler speed and course, into the GPS filter.
             self.lastCoordinate = last.coordinate
             let now = Date(), t = self.activeT()
-            for f in good {
-                coach.location(t: t - max(0, now.timeIntervalSince(f.timestamp)), lat: f.coordinate.latitude,
-                               lon: f.coordinate.longitude, accuracyM: f.horizontalAccuracy)
+            for f in usable {
+                coach.location(GpsFix(t: t - max(0, now.timeIntervalSince(f.timestamp)), lat: f.coordinate.latitude,
+                                      lon: f.coordinate.longitude, accuracyM: f.horizontalAccuracy,
+                                      speed: f.speed, speedAccuracy: f.speedAccuracy,
+                                      course: f.course, courseAccuracy: f.courseAccuracy))
             }
             self.fixes += 1
             if self.fixes == 1 { DiagnosticsLog.shared.record("gps", "first fix ±\(Int(last.horizontalAccuracy)) m") }
@@ -617,7 +672,7 @@ extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
             let t = self.activeT()
             if let bpm { self.fusion.wrist(bpm, at: t) }
             if let metres { self.distanceM = metres }
-            if let mps { self.speedFilter.apple(mps, at: t) }
+            if let mps { self.speedFilter.apple(mps, at: t); self.appleSpeed = (mps, t) }
             if let watts { self.power = (watts, Date()) }
         }
     }

@@ -97,14 +97,19 @@ public final class RunCoach {
         recorder.location(t: t, lat: lat, lon: lon, accuracyM: accuracyM)
     }
 
+    /// A full GPS fix (accuracy, Doppler speed and course) for the route, distance and pace filter.
+    public func location(_ f: GpsFix) { recorder.location(f) }
+
     /// A DFA-α1 window from beat-to-beat intervals (chest strap).
-    public func dfa(t: Double, hr: Double, alpha1: Double) { recorder.dfa(t: t, hr: hr, alpha1: alpha1) }
+    public func dfa(t: Double, hr: Double, alpha1: Double, artifactPct: Double? = nil, optical: Bool = false) {
+        recorder.dfa(t: t, hr: hr, alpha1: alpha1, artifactPct: artifactPct, optical: optical)
+    }
 
     /// Pauses are the watch's: the coach only notes them (time while paused is not fed to it).
     public func note(_ t: Double, _ msg: String) { recorder.log(t, msg) }
 
     public func tick(t: Double, hr: Double?, distanceM: Double?, altitudeM: Double? = nil,
-                     speedMps: Double? = nil, cadence: Double? = nil, powerW: Double? = nil) -> [Cue] {
+                     speedMps: Double? = nil, cadence: Double? = nil, powerW: Double? = nil, hrQuality: Double? = nil) -> [Cue] {
         lastT = t
         powerWatch?.add(powerW, at: t)
         var cues: [Cue] = []
@@ -205,7 +210,7 @@ public final class RunCoach {
         recorder.ascentM = grade.ascentM
         recorder.descentM = grade.descentM
         recorder.sample(t: t, hr: reading, distanceM: distanceM, grade: g, altitudeM: altitudeM,
-                        speedMps: speedMps, cadence: cadence, powerW: powerW)
+                        speedMps: speedMps, cadence: cadence, powerW: powerW, hrQuality: reading == nil ? nil : hrQuality)
         return cues
     }
 

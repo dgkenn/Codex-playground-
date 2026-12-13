@@ -26,11 +26,24 @@ public final class SessionRecorder {
     private(set) public var powerW: [Double?] = []
     /// Share of heart-rate time from the armband rather than the wrist, set before `compact`.
     public var hrBandPct: Int?
+    /// The heart-rate cleaner's quality for each second (0–1; see `HrCleaner`).
+    private(set) public var hrQuality: [Double?] = []
+    /// Share of the heart-rate time that was good, set before `compact` (`HrCleaner.goodPct`).
+    public var hrGoodPct: Int?
+    /// The GPS filter: every fix goes through it; the route, distance and speeds come from its smoothed line.
+    public let gps = GpsKalman()
+    /// A distance measured independently of the GPS line (Apple's workout distance, or the iPhone pedometer),
+    /// and its relative uncertainty, set before `compact`.
+    public var independentDistanceM: Double?
+    public var independentSigma = 0.015
+    private var finalCache: Final?
     /// DFA-α1 windows from beat-to-beat intervals: [t, heart rate, α1].
     private(set) public var dfaPoints: [[Double]] = []
 
-    public func dfa(t: Double, hr: Double, alpha1: Double) {
-        dfaPoints.append([t.rounded(), hr.rounded(), (alpha1 * 1000).rounded() / 1000])
+    public func dfa(t: Double, hr: Double, alpha1: Double, artifactPct: Double? = nil, optical: Bool = false) {
+        var row = [t.rounded(), hr.rounded(), (alpha1 * 1000).rounded() / 1000]
+        if let a = artifactPct { row += [(a * 10).rounded() / 10, optical ? 1 : 0] }
+        dfaPoints.append(row)
     }
     /// [t, lat, lon], one point per `routeStepS`.
     /// Every good GPS fix that moved a few metres, with its time (see `RouteTrace`).
@@ -48,11 +61,13 @@ public final class SessionRecorder {
 
     public func sample(t seconds: Double, hr bpm: Double?, distanceM d: Double?, grade g: Double? = nil,
                        altitudeM alt: Double? = nil, speedMps v: Double? = nil, cadence spm: Double? = nil,
-                       powerW w: Double? = nil) {
+                       powerW w: Double? = nil, hrQuality q: Double? = nil) {
         let s = Int(seconds.rounded())
         if let last = t.last, s <= last { return }        // one sample per second, in order
+        finalCache = nil
         t.append(s)
         hr.append(bpm)
+        hrQuality.append(bpm == nil ? nil : q)
         distanceM.append(d)
         grade.append(g)
         altitudeM.append(alt)
@@ -63,23 +78,99 @@ public final class SessionRecorder {
 
     /// A GPS fix. Kept one per `routeStepS` (the route draws a map; distance comes from the watch).
     public func location(t seconds: Double, lat: Double, lon: Double, accuracyM: Double? = nil) {
-        if let a = accuracyM, a < 0 || a > RouteTrace.maxAccuracyM { return }
-        let p = RoutePoint(t: Int(seconds.rounded()), lat: lat, lon: lon)
+        location(GpsFix(t: seconds, lat: lat, lon: lon, accuracyM: accuracyM ?? 10))
+    }
+
+    /// A GPS fix: into the filter, and the good ones kept raw as the fallback line.
+    public func location(_ f: GpsFix) {
+        finalCache = nil
+        gps.fix(f)
+        guard f.accuracyM >= 0, f.accuracyM <= RouteTrace.maxAccuracyM else { return }
+        let p = RoutePoint(t: Int(f.t.rounded()), lat: f.lat, lon: f.lon)
         if let last = routePts.last, RouteTrace.distance(last, p) < RouteTrace.minStepM { return }
         routePts.append(p)
     }
 
-    /// Mile splits from the distance trace: when each mile was passed and how long it took.
+    // MARK: the finished run's distance
+
+    struct Final {
+        let distance: [Double?]
+        let smoothed: [SmoothedPoint]
+        let speedAt: [Double?]
+        let coverage: Double
+        let trackM: Double?
+        let how: String
+    }
+
+    /// The smoothed GPS line, its coverage, the fused total and the per-second distance (cached).
+    func final() -> Final {
+        if let c = finalCache { return c }
+        let pts = gps.smoothed()
+        let cum = GpsKalman.cumulative(pts)
+        let fixTimes = gps.fixTimes
+        // Moving seconds with a fix within 3 s.
+        var covered = 0, moving = 0, k = 0
+        for i in t.indices where (bestLiveSpeed(at: i) ?? 0) > 0.5 {
+            moving += 1
+            let x = Double(t[i])
+            while k + 1 < fixTimes.count && fixTimes[k + 1] <= x { k += 1 }
+            let near = [k, k + 1].filter { fixTimes.indices.contains($0) }.contains { abs(fixTimes[$0] - x) <= 3 }
+            if near { covered += 1 }
+        }
+        let coverage = moving > 0 ? Double(covered) / Double(moving) : (pts.isEmpty ? 0 : 1)
+        let trackM = cum.last
+        let live = distanceM.compactMap { $0 }.max()
+        let other = independentDistanceM ?? (pts.isEmpty ? live : nil)
+        let fused = DistanceFusion.combine(trackM: trackM, coverage: coverage, otherM: other, otherSigma: independentSigma)
+        var series = distanceM
+        if let f = fused {
+            series = DistanceFusion.reshape(t: t, live: distanceM, track: zip(pts, cum).map { ($0.t, $1) }, total: f.m)
+        }
+        // Smoothed speed per second where the line covers it.
+        var speedAt = [Double?](repeating: nil, count: t.count)
+        var j = 0
+        for i in t.indices {
+            let x = Double(t[i])
+            while j + 1 < pts.count && pts[j + 1].t <= x { j += 1 }
+            if pts.indices.contains(j), abs(pts[j].t - x) <= 2, coverage > 0 { speedAt[i] = pts[j].speed }
+        }
+        let c = Final(distance: series, smoothed: pts, speedAt: speedAt, coverage: coverage, trackM: trackM,
+                      how: fused?.how ?? "watch")
+        finalCache = c
+        return c
+    }
+
+    /// One line for the run's log: how the distance was decided.
+    func distanceNote() -> String? {
+        let f = final()
+        let total = f.distance.compactMap { $0 }.max() ?? 0
+        guard total > 0 else { return nil }
+        var parts = ["distance \(Int(total.rounded())) m from the \(f.how)"]
+        if let tm = f.trackM, tm > 0 { parts.append("GPS line \(Int(tm.rounded())) m (\(Int((f.coverage * 100).rounded()))% covered, \(gps.fixesUsed) fixes, \(gps.fixesRejected) rejected)") }
+        if let o = independentDistanceM { parts.append("watch \(Int(o.rounded())) m") }
+        return parts.joined(separator: "; ")
+    }
+
+    /// Mile splits from the final distance: the moment each mile was passed (interpolated between seconds).
     func splits() -> [SessionSplit] {
+        let dist = final().distance
         var out: [SessionSplit] = []
-        var next = 1609.344, lastT = t.first ?? 0
-        for (i, d) in distanceM.enumerated() {
-            guard let d, d >= next else { continue }
-            let took = t[i] - lastT
-            out.append(SessionSplit(n: out.count + 1, atS: t[i] - (t.first ?? 0), tookS: took,
-                                    paceSecKm: Double(took) / 1.609344))
-            lastT = t[i]
-            next += 1609.344
+        let t0 = Double(t.first ?? 0)
+        var next = 1609.344, lastAt = t0
+        var prev: (t: Double, d: Double)?
+        for (i, d) in dist.enumerated() {
+            guard let d else { continue }
+            let ti = Double(t[i])
+            while d >= next {
+                var at = ti
+                if let p = prev, d > p.d { at = p.t + (next - p.d) / (d - p.d) * (ti - p.t) }
+                let took = at - lastAt
+                out.append(SessionSplit(n: out.count + 1, atS: Int((at - t0).rounded()), tookS: Int(took.rounded()),
+                                        paceSecKm: took / 1.609344))
+                lastAt = at
+                next += 1609.344
+            }
+            prev = (ti, d)
         }
         return out
     }
@@ -96,19 +187,26 @@ public final class SessionRecorder {
 
     /// Speed at sample `i`, m/s: distance over the last `windowS` seconds (the watch's distance arrives
     /// in steps every few seconds, so a one-second difference is mostly zeros and jumps).
-    func speed(at i: Int, windowS: Int = 10) -> Double? {
-        guard let d1 = distanceM[i] else { return nil }
+    func speed(at i: Int, windowS: Int = 10, in series: [Double?]? = nil) -> Double? {
+        let d = series ?? distanceM
+        guard let d1 = d[i] else { return nil }
         var j = i
         while j > 0 && t[i] - t[j - 1] <= windowS { j -= 1 }
-        guard j < i, let d0 = distanceM[j], t[i] > t[j] else { return nil }
+        guard j < i, let d0 = d[j], t[i] > t[j] else { return nil }
         return max(0, (d1 - d0) / Double(t[i] - t[j]))
     }
 
     /// The latest speed (m/s), for the watch face.
     public func currentSpeed() -> Double? { t.isEmpty ? nil : speed(at: t.count - 1) }
 
-    /// Speed to record at sample `i`: the watch's own when it had one, else from the distance trace.
-    func bestSpeed(at i: Int) -> Double? { speedMps[i] ?? speed(at: i) }
+    /// Speed while running: the watch's own when it had one, else from the distance trace.
+    func bestLiveSpeed(at i: Int) -> Double? { speedMps[i] ?? speed(at: i) }
+
+    /// Speed to record at sample `i`: the smoothed GPS line's, else the watch's own, else from the final distance.
+    func bestSpeed(at i: Int) -> Double? {
+        let f = final()
+        return f.speedAt[i] ?? speedMps[i] ?? speed(at: i, in: f.distance)
+    }
 
     private static func mean(_ xs: [Double?]) -> Int? {
         let v = xs.compactMap { $0 }.filter { $0 > 0 }
@@ -118,7 +216,10 @@ public final class SessionRecorder {
     public func stats(summary: HrBlockSummary?) -> SessionStats {
         let known = hr.compactMap { $0 }
         let duration = (t.last ?? 0) - (t.first ?? 0)
-        let dist = distanceM.compactMap { $0 }.max() ?? 0
+        let fin = final()
+        let dist = fin.distance.compactMap { $0 }.max() ?? 0
+        let q = hrQuality.compactMap { $0 }
+        let good = q.isEmpty ? nil : Int((100 * Double(q.filter { $0 >= 0.7 }.count) / Double(q.count)).rounded())
         let moving = (0..<t.count).filter { (bestSpeed(at: $0) ?? 0) > 0.5 }.count
         let runningIdx = (0..<t.count).filter { (bestSpeed(at: $0) ?? 0) > 1.6 }
         return SessionStats(
@@ -140,13 +241,17 @@ public final class SessionRecorder {
                                                     governedBy: !t.isEmpty && Double(known.count) / Double(t.count) >= 0.5 ? "hr" : "time") },
             avgCadence: Self.mean(runningIdx.map { cadence[$0] }),
             avgPowerW: Self.mean(runningIdx.map { powerW[$0] }),
-            hrBandPct: hrBandPct)
+            hrBandPct: hrBandPct,
+            hrGoodPct: hrGoodPct ?? good,
+            gpsCoveragePct: fin.smoothed.isEmpty ? nil : Int((fin.coverage * 100).rounded()),
+            distanceBy: fin.how)
     }
 
     public func compact(summary: HrBlockSummary?) -> CompactSession {
+        if let n = distanceNote(), !logLines.contains(where: { $0.msg == n }) { log(Double(t.last ?? 0), n) }
         let st = stats(summary: summary)
         var gt: [Int] = [], ghr: [Int?] = [], gspd: [Int?] = [], ggrd: [Int?] = [], galt: [Int?] = []
-        var gcad: [Int?] = [], gpwr: [Int?] = []
+        var gcad: [Int?] = [], gpwr: [Int?] = [], ghrq: [Int?] = []
         let byT = Dictionary(t.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         let t0 = t.first ?? 0, tEnd = t.last ?? 0
         var k = t0
@@ -157,6 +262,7 @@ public final class SessionRecorder {
             if let i = idx {
                 gt.append(t[i] - t0)
                 ghr.append(hr[i].map { Int($0.rounded()) })
+                ghrq.append(hrQuality[i].map { Int(($0 * 100).rounded()) })
                 gspd.append(bestSpeed(at: i).map { Int(($0 * 10).rounded()) })
                 gcad.append(cadence[i].map { Int($0.rounded()) })
                 gpwr.append(powerW[i].map { Int($0.rounded()) })
@@ -167,7 +273,11 @@ public final class SessionRecorder {
         }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let line = RouteTrace.finish(routePts)
+        // The smoothed line (each point from the fixes before and after it), simplified; the raw good
+        // fixes when the filter has nothing.
+        let fin = final()
+        let smoothLine = fin.smoothed.map { RoutePoint(t: Int($0.t.rounded()), lat: $0.lat, lon: $0.lon) }
+        let line = smoothLine.count >= 2 ? RouteTrace.simplify(smoothLine) : RouteTrace.finish(routePts)
         return CompactSession(
             schemaVersion: 2,
             startedAt: iso.string(from: startedAt),
@@ -192,8 +302,9 @@ public final class SessionRecorder {
             effort: nil,
             cad: gcad.contains { $0 != nil } ? gcad : nil,
             pwr: gpwr.contains { $0 != nil } ? gpwr : nil,
-            dfa: dfaPoints.isEmpty ? nil : dfaPoints.map { [$0[0] - Double(t0), $0[1], $0[2]] },
-            routeT: line.isEmpty ? nil : line.map { $0.t - t0 })
+            dfa: dfaPoints.isEmpty ? nil : dfaPoints.map { [$0[0] - Double(t0)] + $0.dropFirst() },
+            routeT: line.isEmpty ? nil : line.map { $0.t - t0 },
+            hrq: ghrq.contains { $0 != nil } ? ghrq : nil)
     }
 
     static func hrNote(_ bandPct: Int?) -> String {
@@ -316,6 +427,11 @@ public struct SessionStats: Codable, Equatable, Sendable {
     public var avgCadence: Int? = nil
     public var avgPowerW: Int? = nil
     public var hrBandPct: Int? = nil
+    /// Heart-rate seconds the cleaner rated good (≥ 0.7), GPS coverage of the moving time, and where the
+    /// distance came from (`DistanceFusion`), percent / text (watch runs from 0.15).
+    public var hrGoodPct: Int? = nil
+    public var gpsCoveragePct: Int? = nil
+    public var distanceBy: String? = nil
 }
 
 /// The web app's compact session (session-format.js, schema_version 2), plus the plan it ran.
@@ -331,7 +447,7 @@ public struct CompactSession: Codable, Equatable, Sendable {
     public let t0: Int
     public let nFull: Int
     public let t: [Int]
-    public let hr: [Int?]
+    public var hr: [Int?]
     public let spd: [Int?]
     public let grd: [Int?]
     public let acc: [Int?]
@@ -351,11 +467,13 @@ public struct CompactSession: Codable, Equatable, Sendable {
     /// Seconds from the start for each route point (watch runs from 0.12 on; older runs spread the
     /// route evenly in time instead).
     public var routeT: [Int]? = nil
+    /// The heart-rate cleaner's quality, 0–100, on the same grid as `hr` (watch runs from 0.15).
+    public var hrq: [Int?]? = nil
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version", startedAt = "started_at", title, mode, surface, notes, stats
         case stepS = "step_s", t0, nFull = "n_full", t, hr, spd, grd, acc, labels, route, log, plan, alt, effort, cad, pwr, dfa
-        case routeT = "route_t"
+        case routeT = "route_t", hrq
     }
 
     /// The text to paste: one line, keys in a stable order.
@@ -416,6 +534,7 @@ extension SessionStats {
     enum CodingKeys: String, CodingKey {
         case durationS, movingS, distanceM, avgPaceSecKm, avgHr, maxHr, minHr, hrCoveragePct, runningS
         case ascentM, descentM, gradeKnownPct, splits, source, hrBlocks, avgCadence, avgPowerW, hrBandPct
+        case hrGoodPct, gpsCoveragePct, distanceBy
     }
 
     public init(from d: Decoder) throws {
@@ -438,6 +557,9 @@ extension SessionStats {
         avgCadence = c.lenientInt(.avgCadence)
         avgPowerW = c.lenientInt(.avgPowerW)
         hrBandPct = c.lenientInt(.hrBandPct)
+        hrGoodPct = c.lenientInt(.hrGoodPct)
+        gpsCoveragePct = c.lenientInt(.gpsCoveragePct)
+        distanceBy = try? c.decodeIfPresent(String.self, forKey: .distanceBy)
     }
 
     static let empty = SessionStats(durationS: 0, movingS: 0, distanceM: 0, avgPaceSecKm: nil, avgHr: nil, maxHr: nil,
@@ -514,6 +636,7 @@ extension CompactSession {
             dfa: (try? c.decodeIfPresent([[Double]].self, forKey: .dfa)) ?? nil)
         let rt = c.lenientInts(.routeT).compactMap { $0 }
         if !rt.isEmpty, rt.count == route.count { routeT = rt }
+        if c.contains(.hrq) { hrq = Self.fit(c.lenientInts(.hrq), t.count) }
     }
 
     /// Seconds from the start for route point `i`: recorded, or spread evenly over the run.

@@ -46,7 +46,8 @@ public enum RouteHeart {
         return .inBand
     }
 
-    public static func stretches(_ s: CompactSession, minPoints: Int = 4) -> [RouteStretch] {
+    public static func stretches(_ raw: CompactSession, minPoints: Int = 4) -> [RouteStretch] {
+        let s = raw.cleaned()
         let n = s.route.count
         guard n >= 2 else { return [] }
         let withHr = Double(s.hr.compactMap { $0 }.count) / Double(max(1, s.hr.count))
@@ -83,7 +84,8 @@ public enum RouteHeart {
     }
 
     /// Share of heart-rate samples (with a reading) under, inside and over the band, in percent.
-    public static func shares(_ s: CompactSession) -> (recovering: Int, inBand: Int, over: Int)? {
+    public static func shares(_ raw: CompactSession) -> (recovering: Int, inBand: Int, over: Int)? {
+        let s = raw.cleaned()
         let vals = s.hr.compactMap { $0 }.map(Double.init)
         guard !vals.isEmpty else { return nil }
         let f = s.plan.floorBpm, c = s.plan.ceilingBpm

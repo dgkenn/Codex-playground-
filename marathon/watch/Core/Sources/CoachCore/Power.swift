@@ -28,7 +28,8 @@ public enum PowerGuide {
         var xs: [Double] = [], ys: [Double] = []
         let withPower = sessions.filter { $0.pwr?.contains { ($0 ?? 0) > 0 } == true }
             .sorted { $0.startedAt > $1.startedAt }.prefix(recentRuns)
-        for s in withPower {
+        for raw in withPower {
+            let s = raw.cleaned()
             guard let pwr = s.pwr else { continue }
             let labels = RunMetrics.labelSeries(s)
             var blockStart = 0

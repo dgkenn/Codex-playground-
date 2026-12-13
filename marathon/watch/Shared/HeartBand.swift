@@ -43,6 +43,12 @@ final class HeartBand: NSObject, ObservableObject {
 
     var rememberedId: UUID? { UserDefaults.standard.string(forKey: Self.rememberedKey).flatMap(UUID.init(uuidString:)) }
     var rememberedName: String? { UserDefaults.standard.string(forKey: Self.nameKey) }
+    /// An optical armband (Polar Verity Sense / OH1, Scosche, Wahoo TICKR Fit…): its beat intervals are
+    /// pulse-to-pulse from light, not ECG, so DFA-α1 from them is weighed lightly.
+    var isOptical: Bool {
+        let n = (rememberedName ?? "").lowercased()
+        return ["sense", "oh1", "verity", "rhythm", "tickr fit", "armband", "heartmonitor"].contains { n.contains($0) }
+    }
     var connected: Bool { peripheral?.state == .connected }
 
     private func ensureCentral() {

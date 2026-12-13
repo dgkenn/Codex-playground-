@@ -77,7 +77,13 @@ struct MetricSheet: View {
                 Section("From") { Text(info.inputs) }
                 Section("How sure") {
                     Text(MetricInfo.confidence(hrCoveragePct: session.stats.hrCoveragePct, comparedWith: comparedWith,
-                                               needsHr: !["distance", "pace", "cadence"].contains(metric.key)))
+                                               needsHr: !["distance", "pace", "cadence"].contains(metric.key),
+                                               hrGoodPct: session.stats.hrGoodPct,
+                                               needsGps: ["distance", "pace", "bpm"].contains(metric.key),
+                                               gpsCoveragePct: session.stats.gpsCoveragePct))
+                    if let by = session.stats.distanceBy, ["distance", "pace"].contains(metric.key) {
+                        Text("Distance from the \(by).").font(.footnote).foregroundStyle(Theme.muted)
+                    }
                 }
                 Section("Worth knowing") { Text(info.caveat).foregroundStyle(Theme.muted) }
             }

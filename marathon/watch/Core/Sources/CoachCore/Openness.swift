@@ -15,10 +15,10 @@ public struct MetricInfo: Equatable, Sendable {
 
     public static func of(_ key: String) -> MetricInfo {
         switch key {
-        case "avgHr": return MetricInfo(title: "Average heart rate", how: "The mean of every heart-rate reading in the run, five seconds apart.",
-                                        inputs: "Your sensor's heart rate.", caveat: "Wrist sensors can lock onto cadence for a minute or two; a chest strap is steadier.")
-        case "maxHr": return MetricInfo(title: "Peak in the runs", how: "The highest heart rate inside the run blocks (walks excluded).",
-                                        inputs: "Heart rate, block by block.", caveat: "A single spike from a loose sensor can set it; it is shown, not used to judge.")
+        case "avgHr": return MetricInfo(title: "Average heart rate", how: "The mean of the cleaned heart rate, five seconds apart: spikes faster than a heart can move are held, a wrist sensor stuck on your step rate (cadence lock) is set aside, and the armband is trusted over the wrist.",
+                                        inputs: "Your sensor's heart rate, cadence.", caveat: "A chest strap or armband beats the wrist; the quality line below says how clean this run's signal was.")
+        case "maxHr": return MetricInfo(title: "Peak in the runs", how: "The highest cleaned heart rate inside the run blocks (walks excluded); a glitch or spike cannot set it.",
+                                        inputs: "Heart rate, block by block.", caveat: "Your maximum heart rate is taken only from a level held for 15 s.")
         case "easy": return MetricInfo(title: "Zone 2 or easier", how: "Share of the run's time at or below Zone 2, zones from your heart-rate reserve (resting to maximum).",
                                        inputs: "Heart rate, resting heart rate, maximum heart rate.", caveat: "As good as your resting and maximum heart rate: set them in Profile or let a hard effort teach the maximum.")
         case "bpm": return MetricInfo(title: "Beats per mile", how: "Heartbeats spent per mile inside the run blocks: average heart rate × minutes ÷ miles.",
@@ -35,8 +35,8 @@ public struct MetricInfo: Equatable, Sendable {
                                           inputs: "Pedometer.", caveat: "There is no right number; it rises naturally with speed.")
         case "load": return MetricInfo(title: "Training load", how: "Banister TRIMP: minutes × heart-rate reserve fraction × 0.64·e^(1.92 × fraction), summed over the run.",
                                        inputs: "Heart rate, resting and maximum heart rate, duration.", caveat: "A relative number: it compares your sessions, it is not a score.")
-        case "distance": return MetricInfo(title: "Distance", how: "GPS fixes accurate to 25 m, summed; on a treadmill, your stride, corrected by what the treadmill said.",
-                                           inputs: "GPS (or motion sensors indoors).", caveat: "Tall buildings and tree cover add a few percent of error.")
+        case "distance": return MetricInfo(title: "Distance", how: "Every GPS fix goes through a Kalman filter (position, Doppler speed, a stop detector and your learned stride; outliers dropped), smoothed forwards and backwards, and measured along that line; then weighed against the watch's own distance by how much of the run GPS covered. On a treadmill, your stride, corrected by what the treadmill said.",
+                                           inputs: "GPS, the watch's motion sensors.", caveat: "Under heavy tree cover or tall buildings the stride and the watch fill in; the line below says how much GPS covered.")
         case "pace": return MetricInfo(title: "Average pace", how: "Time divided by distance, walks included.", inputs: "Time and distance.", caveat: "Run/walk pace is not running pace; the splits show the running.")
         case "ceiling": return MetricInfo(title: "Your ceiling", how: "Your first ventilatory threshold, estimated: a prior from age, sex, resting heart rate and ability, refined by talk tests, steady-run drift and (with a chest strap) DFA-α1, then half its uncertainty below it.",
                                           inputs: "Profile, talk tests, runs, chest-strap beat intervals.", caveat: "An estimate with a stated range (Heart-rate limits); a lab test beats it.")
@@ -44,11 +44,19 @@ public struct MetricInfo: Equatable, Sendable {
         }
     }
 
-    /// How sure a number is: from how much heart-rate data the run had and how many runs it is compared with.
-    public static func confidence(hrCoveragePct: Int, comparedWith: Int, needsHr: Bool) -> String {
-        if needsHr && hrCoveragePct < 60 { return "Low: heart rate covered only \(hrCoveragePct)% of the run." }
+    /// How sure a number is: from how much good heart-rate data the run had (the cleaner's quality, or
+    /// coverage for older runs), how much of the moving time GPS covered (for distance and pace), and how
+    /// many runs it is compared with.
+    public static func confidence(hrCoveragePct: Int, comparedWith: Int, needsHr: Bool, hrGoodPct: Int? = nil,
+                                  needsGps: Bool = false, gpsCoveragePct: Int? = nil) -> String {
+        let hr = hrGoodPct ?? hrCoveragePct
+        let word = hrGoodPct == nil ? "covered" : "was clean for"
+        if needsHr && hr < 60 { return "Low: heart rate \(word) only \(hr)% of the run." }
+        if needsGps, let g = gpsCoveragePct, g < 70 { return "Low: GPS covered only \(g)% of the moving time; the watch's motion sensors filled in." }
         if comparedWith < 3 { return "Building: compared with \(comparedWith) run\(comparedWith == 1 ? "" : "s") so far; trends firm up after five." }
-        return needsHr && hrCoveragePct < 90 ? "Good: heart rate covered \(hrCoveragePct)% of the run." : "High."
+        if needsHr && hr < 90 { return "Good: heart rate \(word) \(hr)% of the run." }
+        if needsGps, let g = gpsCoveragePct, g < 90 { return "Good: GPS covered \(g)% of the moving time." }
+        return "High."
     }
 }
 

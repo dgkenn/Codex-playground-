@@ -67,7 +67,8 @@ public enum StravaExport {
         return (r[i][0] + (r[i + 1][0] - r[i][0]) * f, r[i][1] + (r[i + 1][1] - r[i][1]) * f)
     }
 
-    public static func tcx(_ s: CompactSession) -> String {
+    public static func tcx(_ raw: CompactSession) -> String {
+        let s = raw.cleaned()
         let start = DateParse.iso(s.startedAt) ?? Date(timeIntervalSince1970: 0)
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime]
