@@ -23,7 +23,7 @@
   },
   "KXHIGHCEHAM": {
    "title": "Amsterdam daily high temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXHIGHCHI": {
@@ -38,12 +38,12 @@
   },
   "KXHIGHCLTFM": {
    "title": "Istanbul daily high temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXHIGHCMMMX": {
    "title": "Mexico City daily high temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXHIGHCRJTT": {
@@ -53,7 +53,7 @@
   },
   "KXHIGHCRKSI": {
    "title": "Seoul daily high temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXHIGHCSBGR": {
@@ -211,6 +211,11 @@
    "status": "deprecated",
    "first_seen": "2026-08-17"
   },
+  "KXHIGHTORL": {
+   "title": "Highest temperature in Orlando",
+   "status": "deprecated",
+   "first_seen": "2026-12-15"
+  },
   "KXHIGHTPHX": {
    "title": "Phoenix High Temperature Daily",
    "status": "active",
@@ -318,7 +323,7 @@
   },
   "KXLOWCEHAM": {
    "title": "Amsterdam daily low temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXLOWCHI": {
@@ -338,12 +343,12 @@
   },
   "KXLOWCMMMX": {
    "title": "Mexico City daily low temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXLOWCRJTT": {
    "title": "Tokyo daily low temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXLOWCRKSI": {
@@ -353,12 +358,12 @@
   },
   "KXLOWCSBGR": {
    "title": "S\u00e3o Paulo daily low temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXLOWCVHHH": {
    "title": "Hong Kong daily low temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "deprecated",
    "first_seen": "2026-12-08"
   },
   "KXLOWDEN": {
@@ -535,6 +540,11 @@
    "title": "Daily low temp Dubai",
    "status": "deprecated",
    "first_seen": "2026-08-17"
+  },
+  "KXLOWTORL": {
+   "title": "Lowest temperature in Orlando",
+   "status": "deprecated",
+   "first_seen": "2026-12-15"
   },
   "KXLOWTPHIL": {
    "title": "Lowest temperature in Philadelphia",
