@@ -18,7 +18,7 @@
   },
   "KXHIGHCEGLL": {
    "title": "London daily high temperature (\u00b0C)",
-   "status": "deprecated",
+   "status": "active",
    "first_seen": "2026-12-08"
   },
   "KXHIGHCEHAM": {
@@ -48,7 +48,7 @@
   },
   "KXHIGHCRJTT": {
    "title": "Tokyo daily high temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "active",
    "first_seen": "2026-12-08"
   },
   "KXHIGHCRKSI": {
@@ -186,6 +186,11 @@
    "status": "active",
    "first_seen": "2026-07-19"
   },
+  "KXHIGHTMEM": {
+   "title": "Highest temperature in Memphis",
+   "status": "unknown",
+   "first_seen": "2026-12-21"
+  },
   "KXHIGHTMIN": {
    "title": "Minneapolis Daily High Temperature",
    "status": "active",
@@ -313,7 +318,7 @@
   },
   "KXLOWCEDDB": {
    "title": "Berlin daily low temperature (\u00b0C)",
-   "status": "unknown",
+   "status": "active",
    "first_seen": "2026-12-08"
   },
   "KXLOWCEGLL": {
@@ -348,7 +353,7 @@
   },
   "KXLOWCRJTT": {
    "title": "Tokyo daily low temperature (\u00b0C)",
-   "status": "deprecated",
+   "status": "active",
    "first_seen": "2026-12-08"
   },
   "KXLOWCRKSI": {
@@ -505,6 +510,11 @@
    "title": "Las Vegas Daily Low Temperature",
    "status": "active",
    "first_seen": "2026-07-19"
+  },
+  "KXLOWTMEM": {
+   "title": "Lowest temperature in Memphis",
+   "status": "unknown",
+   "first_seen": "2026-12-21"
   },
   "KXLOWTMIA": {
    "title": "Lowest temperature in Miami",
