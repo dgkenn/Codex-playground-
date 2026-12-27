@@ -62,6 +62,8 @@ final class WorkoutManager: NSObject, ObservableObject {
     static let journalURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("run.journal")
 
+    private static let recoverTriesKey = "zonetwo.recoverTries"
+
     @Published var running = false
     @Published var paused = false
     @Published var heartRate: Double?
@@ -107,7 +109,8 @@ final class WorkoutManager: NSObject, ObservableObject {
     @Published var lastSession: CompactSession?
     @Published var message: String?
 
-    var plan: RunPlan { Connectivity.shared.plan }
+    /// The run's own plan while one is on (a new one from the iPhone is for the next run), else today's.
+    var plan: RunPlan { coach?.plan ?? Connectivity.shared.plan }
 
     override init() {
         super.init()
@@ -315,6 +318,18 @@ final class WorkoutManager: NSObject, ObservableObject {
     func recoverIfNeeded() -> Bool {
         guard !AppInfo.isDemo, !running else { return running }
         guard FileManager.default.fileExists(atPath: Self.journalURL.path) else { return false }
+        // A journal that brings the app down with it must not do so at every launch: two tries, then aside.
+        let tries = UserDefaults.standard.integer(forKey: Self.recoverTriesKey)
+        guard tries < 2 else {
+            DiagnosticsLog.shared.record("run", "RECOVERY given up after \(tries) tries; journal set aside")
+            let aside = Self.journalURL.appendingPathExtension("bad")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: Self.journalURL, to: aside)
+            UserDefaults.standard.set(0, forKey: Self.recoverTriesKey)
+            return false
+        }
+        UserDefaults.standard.set(tries + 1, forKey: Self.recoverTriesKey)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { UserDefaults.standard.set(0, forKey: Self.recoverTriesKey) }
         guard let r = RunJournal.recover(Self.journalURL) else {
             DiagnosticsLog.shared.record("run", "journal unreadable, dropped")
             try? FileManager.default.removeItem(at: Self.journalURL)
