@@ -97,6 +97,7 @@ which it was next time.
   watch run is a silent back-up, speaks after 45 s of silence, dropped if the watch has ≥ 80% of it. Screenshot tag `[shots-companion]`.
 
 ## Shipped
+- 0.15.0 (79), 27 Dec 2026: the section above (journal and recovery, sound, mid-run companion, one Start). Built and tested in CI; the watch fixes are not yet confirmed on a real run.
 - 0.14.0 (73), 13 Dec 2026, with the signal-quality work above: the open coach (Garmin deep dive's five). Promise "never paywalled, always exportable" (`PromiseView`, onboarding).
   Every number explained: `MetricInfo` (how, inputs, confidence from HR coverage and comparison count) → `MetricSheet`
   with its trend, from the run summary. One plan on Garmin (`GarminLink`). Past week 8: `TrainingResponse` (done vs
