@@ -136,8 +136,10 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.dgkenn.pacecoach
         WKRunsIndependentlyOfCompanionApp: true
-        # audio: Apple requires it for sound and haptics during a workout session with the wrist down.
-        WKBackgroundModes: [workout-processing, audio]
+        WKBackgroundModes: [workout-processing]
+        # Apple requires audio for sound and haptics during a workout session with the wrist down. It goes
+        # under the UI key, on the watch too: App Store Connect refuses it in WKBackgroundModes (90362).
+        UIBackgroundModes: [audio]
         # A tap on the run's Live Activity in the Smart Stack opens this app, not "open on iPhone".
         WKSupportsLiveActivityLaunchAttributeTypes: []
         NSHealthShareUsageDescription: "Zone Two reads your heart rate and distance during runs to decide when to run and when to walk."

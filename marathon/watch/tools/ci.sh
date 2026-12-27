@@ -177,6 +177,9 @@ cmd_lint() {
   check 'allowsBackgroundLocationUpdates' 'UIBackgroundModes:.*location'
   check 'HKHealthStore' 'NSHealthShareUsageDescription'
   check 'HKWorkoutSession' 'WKBackgroundModes' Watch
+  if grep -qE '^[^#]*WKBackgroundModes:.*(audio|location|bluetooth)' project.yml; then
+    echo "WKBackgroundModes takes only session modes (workout-processing …); audio/location/bluetooth go in UIBackgroundModes, on the watch too (upload error 90362)"; rc=1
+  fi
   check 'AVCaptureDevice|AVCaptureSession' 'NSCameraUsageDescription'
   check 'AVAudioRecorder|SFSpeechRecognizer|requestRecordPermission' 'NSMicrophoneUsageDescription'
   check 'CMMotionActivityManager|CMPedometer' 'NSMotionUsageDescription'

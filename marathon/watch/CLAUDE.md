@@ -19,7 +19,7 @@ the repo root) before changing anything.
 - Watch: `WorkoutManager` (HealthKit workout, altimeter, GPS route, pause), `Voice` (ducks music, then releases it), rating after each run (RPE + talk test), `Outbox` for unsent runs.
 - `Shared/` is compiled into both apps: WatchConnectivity (plan both ways, runs watch → phone as file transfers), plan storage, `AppInfo`
 - Project file: `project.yml` (XcodeGen). `.xcodeproj`, `Info.plist`, `.entitlements` are generated and gitignored.
-- Capabilities: HealthKit on the watch (workout session, heart rate, distance); `WKBackgroundModes: workout-processing`.
+- Capabilities: HealthKit on the watch (workout session, heart rate, distance); `WKBackgroundModes: workout-processing`, `UIBackgroundModes: audio`.
 - Swift 5 language mode in the app targets (see project.yml).
 
 ## This repo is not just this app
@@ -84,7 +84,8 @@ causes below are from the code and Apple's docs; the new `screen`, `ASLEEP`, `SE
 which it was next time.
 - **No Live Activity during a watch run** (`LiveRun.duringWatchRuns`, off): iOS mirrors it to the watch, where it opens the
   Smart Stack over the run, and an app cannot opt out. The phone shows the run in the app (`CompanionView`) instead.
-- **`WKBackgroundModes: audio`** is required for sound and haptics in a workout with the wrist down. `Voice`: chime
+- **`UIBackgroundModes: audio` on the watch** is required for sound and haptics in a workout with the wrist down (not in
+  `WKBackgroundModes`: the upload is refused, error 90362, though the simulator build passes; lint checks it). `Voice`: chime
   (`Chime`, WAV made in Core) then speech; session opened off-main, one retry, closed only when idle; start screen → Test the sound.
 - **Journal** (`RunJournal`, Core): every coach input to `run.journal`, flushed every 5 s; `recoverIfNeeded` (on
   `handleActiveWorkoutRecovery`, on launch, and before Start) replays it: < 20 min resume, older ≥ 2 min saved, else dropped.
