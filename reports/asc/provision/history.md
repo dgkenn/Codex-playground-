@@ -1,0 +1,3 @@
+- 2026-12-12 23:37 PASS 64b97b2 claude/iphone-marathon-training-app-d2xxuc: Live Activity: the run on the lock screen and Dynamic Island, fed by the watch; 
+- 2026-12-11 15:30 PASS 4c82fe3 claude/iphone-marathon-training-app-d2xxuc: TestFlight: the skill's certificate-key signing, passphrase derived from the API
+- 2026-12-11 15:24 PASS 4b131b9 claude/iphone-marathon-training-app-d2xxuc: 
