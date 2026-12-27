@@ -14,6 +14,12 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
             if !WorkoutManager.shared.running { WorkoutManager.shared.start() }
         }
     }
+
+    /// watchOS reopened the app because it stopped during a run.
+    func handleActiveWorkoutRecovery() {
+        DiagnosticsLog.shared.record("watch", "reopened after stopping mid-run")
+        DispatchQueue.main.async { WorkoutManager.shared.recoverIfNeeded() }
+    }
 }
 
 @main
@@ -21,6 +27,7 @@ struct PaceCoachWatchApp: App {
     @WKApplicationDelegateAdaptor private var delegate: WatchAppDelegate
     @StateObject private var workout = WorkoutManager.shared
     @StateObject private var sync = Connectivity.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -34,6 +41,9 @@ struct PaceCoachWatchApp: App {
             ContentView()
                 .environmentObject(workout)
                 .environmentObject(sync)
+                .onChange(of: scenePhase, initial: true) { _, p in
+                    workout.scene(p == .active ? "active" : p == .inactive ? "inactive" : "background")
+                }
         }
     }
 }
@@ -53,6 +63,8 @@ struct ContentView: View {
         }
         .onAppear {
             workout.requestAuthorization()
+            // Not every watchOS version announces a recovery: look for an unfinished run ourselves.
+            workout.recoverIfNeeded()
             if AppInfo.isDemo && !workout.running { workout.startDemoRun() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { workout.flushOutbox() }
         }
@@ -69,6 +81,7 @@ struct StartView: View {
     @State private var treadmill = WorkoutManager.treadmill
     @State private var batterySaver = WorkoutManager.batterySaver
     @ObservedObject private var band = HeartBand.shared
+    @ObservedObject private var voice = Voice.shared
 
     private var stepText: String {
         if let i = Ladder.index(of: sync.plan) { return "Step \(i + 1) of \(Ladder.rungs.count)" }
@@ -92,7 +105,18 @@ struct StartView: View {
                         Text("Start").font(.title3.bold()).frame(maxWidth: .infinity)
                     }
                     .tint(Theme.coral)
-                    Toggle("Spoken cues", isOn: $voiceOn)
+                    Toggle("Sounds and voice", isOn: $voiceOn)
+                    Button {
+                        WorkoutManager.buzz(1)
+                        workout.say("Run. This is how a cue sounds.", chime: .run, force: true)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Test the sound")
+                            Text(voice.status.isEmpty ? "A buzz, a chime, then the voice" : voice.status)
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Toggle(isOn: $treadmill) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Treadmill")

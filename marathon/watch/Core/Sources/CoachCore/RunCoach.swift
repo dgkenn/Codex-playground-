@@ -46,6 +46,12 @@ public final class RunCoach {
     private var easedThisBlock = false
     private var powerWatch: PowerWatch?
     private var fuelWatch: FuelWatch?
+    /// Everything the coach is fed is also written here, so a killed app can pick the run up again.
+    public var journal: RunJournal?
+    /// Without out-and-back guidance the same estimate still says how long the session has left.
+    private var estimator = HomeGuide()
+    /// Seconds the rest of the session should take, cool-down included.
+    public private(set) var remainingS: Double?
     /// Out-and-back guidance, when the runner asked for it.
     public var homeGuide: HomeGuide?
     public private(set) var home: HomeGuide.Status?
@@ -84,6 +90,7 @@ public final class RunCoach {
     @discardableResult
     public func skipWarmup() -> Bool {
         let ok = blocks.skipWarmup()
+        if ok { journal?.add(.skipWarmup) }
         if ok { recorder.log(lastT, "warm-up skipped — first block starting") }
         return ok
     }
@@ -98,19 +105,41 @@ public final class RunCoach {
     }
 
     /// A full GPS fix (accuracy, Doppler speed and course) for the route, distance and pace filter.
-    public func location(_ f: GpsFix) { recorder.location(f) }
+    public func location(_ f: GpsFix) { journal?.add(.fix(f)); recorder.location(f) }
+
+    /// Between fixes: standing still, or moving at the speed the stride says.
+    public func gpsStill(at t: Double) { journal?.add(.still(t: t)); recorder.gps.still(at: t) }
+    public func gpsHint(_ v: Double, sigma: Double, at t: Double) {
+        journal?.add(.hint(t: t, speed: v, sigma: sigma))
+        recorder.gps.speedHint(v, sigma: sigma, at: t)
+    }
+
+    /// Pauses, for the journal; where the athlete walked while paused is not distance.
+    public func paused(at now: Date = Date()) { journal?.add(.paused(at: now.timeIntervalSince1970)) }
+    public func resumed(at now: Date = Date()) {
+        journal?.add(.resumed(at: now.timeIntervalSince1970))
+        recorder.gps.breakSegment()
+    }
+
+    /// Seconds until the next gel, when the plan has fuelling.
+    public var fuelInS: Double? {
+        fuelWatch.map { max(0, $0.startS + Double($0.count) * $0.everyS - lastT) }
+    }
 
     /// A DFA-α1 window from beat-to-beat intervals (chest strap).
     public func dfa(t: Double, hr: Double, alpha1: Double, artifactPct: Double? = nil, optical: Bool = false) {
+        journal?.add(.dfa(t: t, hr: hr, alpha1: alpha1, artifactPct: artifactPct, optical: optical))
         recorder.dfa(t: t, hr: hr, alpha1: alpha1, artifactPct: artifactPct, optical: optical)
     }
 
     /// Pauses are the watch's: the coach only notes them (time while paused is not fed to it).
-    public func note(_ t: Double, _ msg: String) { recorder.log(t, msg) }
+    public func note(_ t: Double, _ msg: String) { journal?.add(.note(t: t, text: msg)); recorder.log(t, msg) }
 
     public func tick(t: Double, hr: Double?, distanceM: Double?, altitudeM: Double? = nil,
                      speedMps: Double? = nil, cadence: Double? = nil, powerW: Double? = nil, hrQuality: Double? = nil) -> [Cue] {
         lastT = t
+        journal?.add(.tick(t: t, hr: hr, distanceM: distanceM, altitudeM: altitudeM, speedMps: speedMps,
+                           cadence: cadence, powerW: powerW, quality: hrQuality))
         powerWatch?.add(powerW, at: t)
         var cues: [Cue] = []
         let reading = (hr ?? 0) > 0 ? hr : nil
@@ -174,18 +203,25 @@ public final class RunCoach {
             cues.append(.easeOffPower(watts: Int(m), target: Int(pw.ceilingWatts)))
         }
 
-        if var g = homeGuide {
+        // Out and back: the turn. Either way: how long the session has left.
+        do {
             let runs = blocks.blocks.filter { $0.kind == .run }, walks = blocks.blocks.filter { $0.kind == .walk }
             let ran = runs.reduce(0) { $0 + $1.durationS } + (blocks.phase == .run ? blocks.elapsed(t) : 0)
+            var g = homeGuide ?? estimator
             let r = g.update(t: t, distanceM: distanceM, phase: blocks.phase, phaseElapsed: blocks.elapsed(t), ranS: ran,
                              runningTargetS: plan.runningTargetS, rep: blocks.rep, plan: plan,
                              meanWalkS: walks.isEmpty ? nil : walks.reduce(0) { $0 + $1.durationS } / Double(walks.count),
                              meanRunS: runs.isEmpty ? nil : runs.reduce(0) { $0 + $1.durationS } / Double(runs.count))
-            homeGuide = g
-            home = r.status
-            if let c = r.cue {
-                recorder.log(t, String(format: "“%@” out %.2f km; the rest reaches %.2f km", c.spoken, r.status.out / 1000, r.status.reach / 1000))
-                cues.append(c)
+            remainingS = r.status.remainingS
+            if homeGuide == nil {
+                estimator = g
+            } else {
+                homeGuide = g
+                home = r.status
+                if let c = r.cue {
+                    recorder.log(t, String(format: "“%@” out %.2f km; the rest reaches %.2f km", c.spoken, r.status.out / 1000, r.status.reach / 1000))
+                    cues.append(c)
+                }
             }
         }
 

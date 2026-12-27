@@ -28,7 +28,7 @@ struct PaceCoachApp: App {
                 .environmentObject(coach)
                 .onChange(of: sync.sessionsChanged) { coach.reload(); DataSync.shared.sync(coach, force: true); StravaSync.shared.uploadPending(coach) }
                 .onChange(of: sync.logsChanged) { DataSync.shared.sync(coach, force: true) }
-                .onChange(of: scenePhase) { _, p in if p == .active { DataSync.shared.sync(coach) } }
+                .onChange(of: scenePhase) { _, p in if p == .active { DataSync.shared.sync(coach); RunCompanion.shared.foreground() } }
                 .onOpenURL { url in _ = GarminLink.shared.handle(url) }
                 .task { GarminLink.shared.setUp() }
         }
@@ -44,6 +44,7 @@ struct ContentView: View {
     @State private var onboarding = ProcessInfo.processInfo.arguments.contains("--onboarding")
     /// A new watch run just arrived: its summary opens by itself (or `--summary` for screenshots).
     @State private var newRun: NewRun?
+    @ObservedObject private var live = RunCompanion.shared
 
     struct NewRun: Identifiable { let session: CompactSession; var id: String { session.startedAt } }
 
@@ -71,9 +72,12 @@ struct ContentView: View {
         }
         .onChange(of: coach.latest?.startedAt) { _, new in
             guard let new, let s = coach.runs.first(where: { $0.startedAt == new }) else { return }
+            if let d = DateText.date(new) { live.sessionArrived(d) }
             newRun = NewRun(session: s)
         }
+        .fullScreenCover(isPresented: $live.open) { CompanionView().environmentObject(coach) }
         .task {
+            if ProcessInfo.processInfo.arguments.contains("--companion") { live.demo() }
             if ProcessInfo.processInfo.arguments.contains("--summary"), let s = coach.runs.first { newRun = NewRun(session: s) }
         }
         .fullScreenCover(item: $newRun) { r in

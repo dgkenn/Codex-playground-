@@ -1,5 +1,5 @@
 // Starts, updates and ends the run's Live Activity. iOS only lets an app start one while it is open,
-// so it starts when the runner taps Start on watch (or opens the app mid-run); after that the
+// so it starts with a run on this iPhone (or, when chosen, on opening the app during a watch run); after that the
 // watch's messages, which wake the app in the background, keep it current.
 
 import ActivityKit
@@ -11,6 +11,16 @@ enum LiveRun {
     private static var activity: Activity<LiveRunAttributes>?
 
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    /// iOS copies every Live Activity to a paired Apple Watch, where it opens the Smart Stack over whatever
+    /// is on the screen, and there is no way to opt out per activity. During a watch run that took the run
+    /// face off the wrist (December), so a run led by the watch shows on the iPhone in the app instead
+    /// (`CompanionView`); the lock-screen card for watch runs is the runner's choice, off to begin with.
+    static let watchRunsKey = "zonetwo.live.watchRuns"
+    static var duringWatchRuns: Bool {
+        get { UserDefaults.standard.bool(forKey: watchRunsKey) }
+        set { UserDefaults.standard.set(newValue, forKey: watchRunsKey); if !newValue && !PhoneRun.shared.running { end() } }
+    }
 
     static func start(_ state: LiveRunAttributes.ContentState) {
         guard enabled, activity == nil else { return }
@@ -40,17 +50,23 @@ enum LiveRun {
     /// A message from the watch: ["kind": "live", ...] or ["kind": "live-end"].
     static func receive(_ m: [String: Any], miles: Bool) {
         if (m["kind"] as? String) == "live-end" {
-            end()
+            RunCompanion.shared.ended(watchS: m["t"] as? Double ?? 0, startedAt: m["started"] as? Double)
+            if !PhoneRun.shared.running { end() }
             LiveTrackSender.shared.update(phase: "done", rep: 0, reps: 0, distanceM: m["distanceM"] as? Double ?? 0, hr: nil,
                                           lat: m["lat"] as? Double, lon: m["lon"] as? Double, miles: miles)
             return
         }
+        if let snap = LiveSnapshot(m) { RunCompanion.shared.receive(snap) }
         let s = LiveRunAttributes.ContentState(
             phase: m["phase"] as? String ?? "run", rep: m["rep"] as? Int ?? 0, reps: m["reps"] as? Int ?? 0,
             blockEnds: (m["blockEnds"] as? Double).map { Date(timeIntervalSince1970: $0) },
             hr: m["hr"] as? Int, distanceM: m["distanceM"] as? Double ?? 0,
             ceiling: m["ceiling"] as? Int ?? 0, floor: m["floor"] as? Int ?? 0, miles: miles)
-        if activity == nil && Activity<LiveRunAttributes>.activities.isEmpty { start(s) } else { update(s) }
+        if !duringWatchRuns {
+            if !Activity<LiveRunAttributes>.activities.isEmpty { end() }
+        } else if PhoneRun.shared.running {
+            // The phone's own recording already feeds the card.
+        } else if activity == nil && Activity<LiveRunAttributes>.activities.isEmpty { start(s) } else { update(s) }
         LiveTrackSender.shared.update(phase: s.phase, rep: s.rep, reps: s.reps, distanceM: s.distanceM, hr: s.hr,
                                       lat: m["lat"] as? Double, lon: m["lon"] as? Double, miles: miles)
     }

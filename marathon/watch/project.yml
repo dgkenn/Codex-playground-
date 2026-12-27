@@ -22,7 +22,7 @@ packages:
 settings:
   base:
     DEVELOPMENT_TEAM: ""
-    MARKETING_VERSION: "0.14.0"
+    MARKETING_VERSION: "0.15.0"
     CURRENT_PROJECT_VERSION: "1"   # CI overwrites this with the TestFlight run number
     # Swift 5 language mode: the HealthKit and WatchConnectivity delegates here predate strict
     # concurrency, and a no-Mac loop pays ten minutes per compile error.
@@ -136,7 +136,10 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.dgkenn.pacecoach
         WKRunsIndependentlyOfCompanionApp: true
-        WKBackgroundModes: [workout-processing]
+        # audio: Apple requires it for sound and haptics during a workout session with the wrist down.
+        WKBackgroundModes: [workout-processing, audio]
+        # A tap on the run's Live Activity in the Smart Stack opens this app, not "open on iPhone".
+        WKSupportsLiveActivityLaunchAttributeTypes: []
         NSHealthShareUsageDescription: "Zone Two reads your heart rate and distance during runs to decide when to run and when to walk."
         NSHealthUpdateUsageDescription: "Zone Two saves each run as a workout in Health."
         NSLocationWhenInUseUsageDescription: "Zone Two records your route during runs, to map them on the iPhone."

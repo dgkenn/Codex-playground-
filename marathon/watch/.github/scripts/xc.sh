@@ -236,7 +236,7 @@ cmd_verify_ipa() {
     if [ -d "$app/Watch" ]; then
       for w in "$app"/Watch/*.app; do
         echo "--- watch app: $(basename "$w")"
-        plutil -p "$w/Info.plist" | grep -E '"CFBundle(Identifier|Version|ShortVersionString)"|"WK|UsageDescription' || true
+        plutil -p "$w/Info.plist" | grep -A2 -E '"CFBundle(Identifier|Version|ShortVersionString)"|"WK|UsageDescription' || true
         echo "entitlements:"
         codesign -d --entitlements - --xml "$w" 2>/dev/null | plutil -p - 2>/dev/null || codesign -d --entitlements :- "$w" 2>/dev/null
       done

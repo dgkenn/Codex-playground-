@@ -78,6 +78,23 @@ the repo root) before changing anything.
 - Tests with simulated noisy runs: `SignalQualityTests`. Tune from real runs via Sync for Claude (the log lines
   "heart-rate quality …", "distance … GPS line … watch …").
 
+## On a run: staying on the screen, sound, and the two devices (0.15)
+From the athlete's first real run on 0.14 (the face kept leaving the watch; no sounds). No logs reached us, so the
+causes below are from the code and Apple's docs; the new `screen`, `ASLEEP`, `SESSION LOST`, `RECOVERY` and `voice` log lines say
+which it was next time.
+- **No Live Activity during a watch run** (`LiveRun.duringWatchRuns`, off): iOS mirrors it to the watch, where it opens the
+  Smart Stack over the run, and an app cannot opt out. The phone shows the run in the app (`CompanionView`) instead.
+- **`WKBackgroundModes: audio`** is required for sound and haptics in a workout with the wrist down. `Voice`: chime
+  (`Chime`, WAV made in Core) then speech; session opened off-main, one retry, closed only when idle; start screen → Test the sound.
+- **Journal** (`RunJournal`, Core): every coach input to `run.journal`, flushed every 5 s; `recoverIfNeeded` (on
+  `handleActiveWorkoutRecovery`, on launch, and before Start) replays it: < 20 min resume, older ≥ 2 min saved, else dropped.
+  Anything new that feeds `RunCoach` or its GPS filter must go through `RunCoach` so it is journaled.
+- **Session watchdog**: a session ended from outside is saved and another started when the app is in front.
+- **Who does what** (`RunDevices`, `Companion`, Core): watch leads; phone gets `LiveSnapshot` every 5 s, asks for `LiveTrail`
+  when it joins late. Cues play on the phone only when it has headphones (or its speaker is switched on), else the watch
+  (1.5 s wait). Today's one Start: watch, or after 20 s without an answer this iPhone (10 s countdown). Phone recording along a
+  watch run is a silent back-up, speaks after 45 s of silence, dropped if the watch has ≥ 80% of it. Screenshot tag `[shots-companion]`.
+
 ## Shipped
 - 0.14.0 (73), 13 Dec 2026, with the signal-quality work above: the open coach (Garmin deep dive's five). Promise "never paywalled, always exportable" (`PromiseView`, onboarding).
   Every number explained: `MetricInfo` (how, inputs, confidence from HR coverage and comparison count) → `MetricSheet`

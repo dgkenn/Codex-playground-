@@ -105,12 +105,81 @@ final class Connectivity: NSObject, ObservableObject, WCSessionDelegate {
         WCSession.default.sendMessage(m, replyHandler: nil, errorHandler: nil)
     }
 
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        #if os(iOS)
-        let kind = message["kind"] as? String
-        if kind == "live" || kind == "live-end" {
-            DispatchQueue.main.async { LiveRun.receive(message, miles: CoachStore.shared.miles) }
+    /// The iPhone is along: in range, with its app woken by our messages.
+    var phoneReachable: Bool { WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isReachable }
+
+    /// Watch: have the iPhone say a cue, if that is where the headphones are. False: say it here.
+    func askPhoneToSay(_ text: String, chime: Chime, urgent: Bool, _ answer: @escaping (Bool) -> Void) {
+        WCSession.default.sendMessage(["kind": "say", "text": text, "chime": chime.rawValue, "urgent": urgent],
+                                      replyHandler: { answer($0["spoke"] as? Bool ?? false) }, errorHandler: { _ in answer(false) })
+    }
+
+    /// iPhone: ask the watch for something mid-run (trail, pause, resume, skip).
+    func askWatch(_ what: String) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
+        WCSession.default.sendMessage(["kind": "ask", "what": what], replyHandler: nil) { e in
+            DiagnosticsLog.shared.record("live", "asking the watch (\(what)): \(e.localizedDescription)")
         }
+    }
+
+    #if os(iOS)
+    /// In the first moments after launch the link is not up yet: assume a watch, Start finds out.
+    private var linkUp: Bool { WCSession.isSupported() && WCSession.default.activationState == .activated }
+    var watchPaired: Bool { WCSession.isSupported() && (!linkUp || WCSession.default.isPaired) }
+    var watchAppInstalled: Bool { watchPaired && (!linkUp || WCSession.default.isWatchAppInstalled) }
+
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        DiagnosticsLog.shared.record("sync", "watch paired=\(session.isPaired) app=\(session.isWatchAppInstalled)")
+        DispatchQueue.main.async { self.objectWillChange.send() }
+    }
+    #endif
+
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        let r = session.isReachable
+        DispatchQueue.main.async {
+            #if os(watchOS)
+            if WorkoutManager.shared.running {
+                DiagnosticsLog.shared.record("live", r ? "iPhone in range" : "iPhone out of range; carrying on alone")
+                if r { WorkoutManager.shared.sendTrail() }
+            }
+            #endif
+            self.objectWillChange.send()
+        }
+    }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        let kind = message["kind"] as? String
+        DispatchQueue.main.async {
+            #if os(iOS)
+            switch kind {
+            case "live", "live-end": LiveRun.receive(message, miles: CoachStore.shared.miles)
+            case "live-trail": if let d = message["trail"] as? Data { RunCompanion.shared.trail(d) }
+            default: break
+            }
+            #else
+            if kind == "ask", let what = message["what"] as? String { WorkoutManager.shared.phoneAsked(what) }
+            #endif
+        }
+    }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        #if os(iOS)
+        guard message["kind"] as? String == "say", let text = message["text"] as? String else { replyHandler([:]); return }
+        DispatchQueue.main.async {
+            guard RunDevices.phoneSpeaks(headphones: Voice.hasHeadphones, speakerWanted: RunCompanion.shared.phoneSpeaker) else {
+                replyHandler(["spoke": false]); return
+            }
+            let chime = (message["chime"] as? String).flatMap(Chime.init(rawValue:)), urgent = message["urgent"] as? Bool ?? true
+            if !urgent, Voice.shared.busy {
+                // It waits for the line being said; answer now, or the watch would say it as well.
+                Voice.shared.say(text, chime: chime, urgent: false, force: true)
+                replyHandler(["spoke": true])
+            } else {
+                Voice.shared.say(text, chime: chime, urgent: urgent, force: true) { ok in replyHandler(["spoke": ok]) }
+            }
+        }
+        #else
+        replyHandler([:])
         #endif
     }
 

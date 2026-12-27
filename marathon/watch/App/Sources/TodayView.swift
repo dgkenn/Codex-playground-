@@ -10,16 +10,16 @@ struct TodayView: View {
     @State private var selected = TrainingPlan.dayIndex(Date())
     @State private var showCheckIn = false
     @State private var showNiggle = false
-    @State private var startMessage: String?
-    @State private var starting = false
     @State private var adjusting = false
-    @State private var phoneRun = false
+    @ObservedObject private var launcher = RunLauncher.shared
+    @ObservedObject private var sync = Connectivity.shared
 
     private let dayLetters = ["M", "T", "W", "T", "F", "S", "S"]
     private var today: Int { TrainingPlan.dayIndex(Date()) }
 
     var body: some View {
         List {
+            RunInProgressRow()
             Section {
                 hero
             }
@@ -98,10 +98,7 @@ struct TodayView: View {
             Text("The rest of the plan stays as it is. Below the neck and mild, an easy run is usually fine; a fever or chest symptoms mean rest.")
         }
         .sheet(isPresented: $showNiggle) { NiggleSheet().environmentObject(coach) }
-        .fullScreenCover(isPresented: $phoneRun) { PhoneRunView().environmentObject(coach) }
-        .alert("Start on watch", isPresented: Binding(get: { startMessage != nil }, set: { if !$0 { startMessage = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(startMessage ?? "") }
+        .fullScreenCover(isPresented: $launcher.phoneRun, onDismiss: { launcher.clearHandover() }) { PhoneRunView().environmentObject(coach) }
     }
 
     /// The day's headline: today's session on the sunrise, readiness beside it.
@@ -126,32 +123,21 @@ struct TodayView: View {
             }
             if let s, s.isRun, coach.isDone(day: today) == false {
                 if s.isRunWalk || s.workout == nil {
-                    Button {
-                        starting = true
-                        Task {
-                            let err = await coach.startOnWatch()
-                            starting = false
-                            if err == nil {
-                                let pl = coach.outgoingPlan
-                                LiveRun.start(.init(phase: pl.warmupMin > 0 ? "warmup" : "run", rep: pl.warmupMin > 0 ? 0 : 1, reps: pl.reps,
-                                                    blockEnds: Date().addingTimeInterval(pl.warmupMin > 0 ? pl.warmupMin * 60 : pl.runMin * 60),
-                                                    hr: nil, distanceM: 0, ceiling: Int(pl.ceilingBpm), floor: Int(pl.floorBpm), miles: coach.miles))
-                            }
-                            startMessage = err ?? "Zone Two is opening on your watch with \(coach.outgoingPlan.summary). Tap Start there."
-                        }
-                    } label: {
-                        Label(starting ? "Opening on the watch…" : "Start on watch", systemImage: "applewatch.radiowaves.left.and.right")
+                    Button { launcher.start(coach) } label: {
+                        Label(launcher.asking ? "Waking your watch…" : "Start run", systemImage: launcher.lead == .watch ? "applewatch.radiowaves.left.and.right" : "figure.run")
                             .font(Theme.display(17, .bold)).foregroundStyle(Theme.sand)
                             .padding(.horizontal, 18).padding(.vertical, 12)
                             .background(Capsule().fill(Theme.inkDeep))
                     }
                     .buttonStyle(.plain)
-                    .disabled(starting)
-                    Button { phoneRun = true } label: {
-                        Label("No Apple Watch? Run with iPhone", systemImage: "iphone.radiowaves.left.and.right")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.inkDeep)
+                    .disabled(launcher.asking)
+                    if launcher.lead == .watch {
+                        Button { launcher.onPhone() } label: {
+                            Text("Left the watch at home? Run with this iPhone")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.inkDeep)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 } else if let plan = coach.plan, let monday = plan.weekStart(coach.position.phase, coach.position.week) {
                     NavigationLink {
                         WorkoutDetailView(session: s, phase: coach.position.phase, week: coach.position.week,
@@ -250,20 +236,13 @@ struct TodayView: View {
                                   date: Calendar.current.date(byAdding: .day, value: s.day, to: monday) ?? Date())
             } label: { Label("Steps, paces and Send to Apple Watch", systemImage: "applewatch.and.arrow.forward") }
         } else if s.isRun {
-            Button {
-                starting = true
-                Task {
-                    let err = await coach.startOnWatch()
-                    starting = false
-                    startMessage = err ?? "Zone Two is opening on your watch with \(coach.outgoingPlan.summary). Tap Start there."
-                }
-            } label: {
-                Label(starting ? "Opening on the watch…" : "Start on watch", systemImage: "applewatch.radiowaves.left.and.right")
+            Button { launcher.start(coach) } label: {
+                Label(launcher.asking ? "Waking your watch…" : "Start run", systemImage: "figure.run")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(starting)
+            .disabled(launcher.asking)
         }
         Toggle(isOn: Binding(get: { coach.isDone(day: selected) }, set: { _ in coach.toggleDone(day: selected) })) {
             Text("Done")

@@ -47,8 +47,20 @@ final class WorkoutManager: NSObject, ObservableObject {
     private var lastHrAt: Date?
     private var distanceM: Double = 0
     private var altitudeM: Double?
+    /// The barometer counts from where it was started: after a recovery, from the last height known.
+    private var altitudeBase: Double?
     private var demoT: Double = 0
     private var fixes = 0
+    /// Distance from workout sessions before the current one (another app can end ours mid-run).
+    private var distanceBase: Double = 0
+    /// watchOS ended our workout session while the run was on: start another as soon as it lets us.
+    private var sessionLost = false
+    private var ending = false
+    private var lastTickWall: Date?
+
+    /// The run as it happens, so a closed or killed app picks it up again (CoachCore.RunJournal).
+    static let journalURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("run.journal")
 
     @Published var running = false
     @Published var paused = false
@@ -99,6 +111,7 @@ final class WorkoutManager: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        WKInterfaceDevice.current().isBatteryMonitoringEnabled = true
         location.delegate = self
         location.desiredAccuracy = kCLLocationAccuracyBest
         location.activityType = .fitness
@@ -135,6 +148,8 @@ final class WorkoutManager: NSObject, ObservableObject {
     // MARK: - run
 
     func start() {
+        // A run that was cut off comes first: carry on with it rather than start over.
+        if !AppInfo.isDemo, recoverIfNeeded() { return }
         let now = Date()
         var p = plan
         indoor = Self.treadmill
@@ -142,27 +157,14 @@ final class WorkoutManager: NSObject, ObservableObject {
         coach = RunCoach(plan: p, startedAt: now, lagS: Self.sensorDelayS)
         if Self.outAndBack && !indoor { coach?.homeGuide = HomeGuide() }
         home = nil
+        resetSensors()
         startDate = now
         pausedAt = nil
         pausedTotal = 0
         paused = false
-        lastHrAt = nil
-        heartRate = nil
-        hrSource = nil
-        cadenceSpm = nil
-        fusion = HrFusion()
-        cleaner = HrCleaner()
-        speedFilter = SpeedFilter()
-        strideModel = StrideStore.load()
-        appleSpeed = nil
-        cadence = nil
-        power = nil
-        rrBuffer = []
-        lastDfaT = 0
         distanceM = 0
-        altitudeM = nil
+        distanceBase = 0
         demoT = 0
-        fixes = 0
         distance = 0
         paceMps = nil
         gradePct = nil
@@ -177,45 +179,217 @@ final class WorkoutManager: NSObject, ObservableObject {
         DiagnosticsLog.shared.record("run", "start \(p.summary)\(AppInfo.isDemo ? " (demo)" : "")")
 
         if !AppInfo.isDemo {
-            let config = HKWorkoutConfiguration()
-            config.activityType = .running
-            config.locationType = indoor ? .indoor : .outdoor
-            do {
-                let s = try HKWorkoutSession(healthStore: store, configuration: config)
-                let b = s.associatedWorkoutBuilder()
-                let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: config)
-                for type in [HKQuantityType(.runningSpeed), HKQuantityType(.runningPower)] {
-                    source.enableCollection(for: type, predicate: nil)
-                }
-                b.dataSource = source
-                s.delegate = self
-                b.delegate = self
-                session = s
-                builder = b
-                routeBuilder = indoor ? nil : HKWorkoutRouteBuilder(healthStore: store, device: nil)
-                s.startActivity(with: now)
-                b.beginCollection(withStart: now) { ok, error in
-                    DiagnosticsLog.shared.record("health", "collection ok=\(ok) \(error?.localizedDescription ?? "")")
-                }
-            } catch {
-                DiagnosticsLog.shared.record("health", "workout failed to start: \(error.localizedDescription)")
-                message = "Could not start the workout: \(error.localizedDescription)"
+            if let problem = beginWorkout(at: now) {
+                message = "Could not start the workout: \(problem)"
                 coach = nil
                 return
             }
             startSensors()
+            do {
+                coach?.journal = try RunJournal(url: Self.journalURL, header: JournalHeader(
+                    startedAt: now, plan: p, lagS: Self.sensorDelayS, outAndBack: Self.outAndBack && !indoor, indoor: indoor))
+            } catch { DiagnosticsLog.shared.record("run", "no journal: \(error.localizedDescription)") }
         }
         running = true
         WKInterfaceDevice.current().play(.start)
-        if p.warmupMin > 0 { Voice.shared.say("Walk \(RunPlan.minutesText(p.warmupMin)) minutes to warm up.") }
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        if p.warmupMin > 0 { say("Walk \(RunPlan.minutesText(p.warmupMin)) minutes to warm up.", chime: .walk) }
+        startTimer()
+    }
+
+    private func startTimer() {
+        timer?.invalidate()
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        // .common: keeps the coach ticking while a finger is on the screen.
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        lastTickWall = nil
+    }
+
+    private func resetSensors() {
+        lastHrAt = nil
+        heartRate = nil
+        hrSource = nil
+        cadenceSpm = nil
+        fusion = HrFusion()
+        cleaner = HrCleaner()
+        speedFilter = SpeedFilter()
+        strideModel = StrideStore.load()
+        appleSpeed = nil
+        cadence = nil
+        power = nil
+        rrBuffer = []
+        lastDfaT = 0
+        altitudeM = nil
+        altitudeBase = nil
+        fixes = 0
+        ending = false
+        sessionLost = false
+        lastLivePhase = nil
+        lastLiveAt = .distantPast
+    }
+
+    // MARK: - the workout session (what keeps this app on the screen and running)
+
+    /// Start a HealthKit workout session. The problem, if there is one.
+    private func beginWorkout(at date: Date) -> String? {
+        let config = HKWorkoutConfiguration()
+        config.activityType = .running
+        config.locationType = indoor ? .indoor : .outdoor
+        do {
+            let s = try HKWorkoutSession(healthStore: store, configuration: config)
+            adopt(s)
+            routeBuilder = indoor ? nil : HKWorkoutRouteBuilder(healthStore: store, device: nil)
+            s.startActivity(with: date)
+            builder?.beginCollection(withStart: date) { ok, error in
+                DiagnosticsLog.shared.record("health", "collection ok=\(ok) \(error?.localizedDescription ?? "")")
+            }
+            return nil
+        } catch {
+            DiagnosticsLog.shared.record("health", "workout failed to start: \(error.localizedDescription)")
+            return error.localizedDescription
+        }
+    }
+
+    /// Take a session (new, or handed back after a crash) with its builder, data source and delegates.
+    private func adopt(_ s: HKWorkoutSession) {
+        let b = s.associatedWorkoutBuilder()
+        let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: s.workoutConfiguration)
+        for type in [HKQuantityType(.runningSpeed), HKQuantityType(.runningPower)] {
+            source.enableCollection(for: type, predicate: nil)
+        }
+        b.dataSource = source
+        s.delegate = self
+        b.delegate = self
+        session = s
+        builder = b
+    }
+
+    /// watchOS ended our session mid-run (another workout app started one, or an error): without a
+    /// session this app loses the screen and is put to sleep, so save that piece and start another.
+    private func workoutSessionEnded(_ why: String) {
+        guard running, !ending, !sessionLost else { return }
+        sessionLost = true
+        DiagnosticsLog.shared.record("health", "SESSION LOST mid-run: \(why)")
+        coach?.note(activeT(), "watchOS ended the workout session (\(why)); starting another")
+        closeWorkout(builder, routeBuilder, at: Date())
+        distanceBase = distanceM
+        // In front: carry on at once. Behind another app: starting ours would end theirs, and watchOS
+        // refuses it anyway, so say so now and restore when the runner comes back here.
+        if sceneName == "active" {
+            restoreSession()
+        } else {
+            Self.buzz(3, .failure)
+            say("Another app stopped this run. Open Zone Two to carry on.", chime: .warn)
+        }
+    }
+
+    /// Try again now, and every time the app comes to the front, until there is a session.
+    func restoreSession() {
+        guard running, sessionLost else { return }
+        if beginWorkout(at: Date()) == nil {
+            sessionLost = false
+            if paused { session?.pause() }
+            banner = "Workout session restored"
+            DiagnosticsLog.shared.record("health", "session restored")
+        }
+    }
+
+    private func closeWorkout(_ b: HKLiveWorkoutBuilder?, _ route: HKWorkoutRouteBuilder?, at end: Date) {
+        b?.endCollection(withEnd: end) { _, _ in
+            b?.finishWorkout { workout, error in
+                DiagnosticsLog.shared.record("health", "workout saved=\(workout != nil) \(error?.localizedDescription ?? "")")
+                if let workout, let route {
+                    route.finishRoute(with: workout, metadata: nil) { _, error in
+                        DiagnosticsLog.shared.record("gps", "route saved \(error?.localizedDescription ?? "ok")")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - picking a run up again
+
+    /// The app was closed or killed during a run: feed its journal back to a coach and carry on (or,
+    /// long after, save what there was). True when a run is on afterwards.
+    @discardableResult
+    func recoverIfNeeded() -> Bool {
+        guard !AppInfo.isDemo, !running else { return running }
+        guard FileManager.default.fileExists(atPath: Self.journalURL.path) else { return false }
+        guard let r = RunJournal.recover(Self.journalURL) else {
+            DiagnosticsLog.shared.record("run", "journal unreadable, dropped")
+            try? FileManager.default.removeItem(at: Self.journalURL)
+            return false
+        }
+        let away = Int(Date().timeIntervalSince(r.lastSeen))
+        let verdict = RunJournal.verdict(r)
+        DiagnosticsLog.shared.record("run", "RECOVERY: run from \(r.startedAt), last heard \(away) s ago at \(AppInfo.fmtClock(r.lastT)): \(verdict)")
+        switch verdict {
+        case .discard:
+            try? FileManager.default.removeItem(at: Self.journalURL)
+            endOrphanSession()
+            return false
+        case .salvage:
+            r.coach.note(r.lastT, "the app stopped here; saved from its journal")
+            if r.distanceM > 0 { r.coach.recorder.independentDistanceM = r.distanceM }
+            save(r.coach.finish(t: r.lastT))
+            try? FileManager.default.removeItem(at: Self.journalURL)
+            endOrphanSession()
+            return false
+        case .resume:
+            break
+        }
+        resetSensors()
+        let c = r.coach
+        coach = c
+        indoor = r.header.indoor
+        startDate = r.startedAt
+        pausedTotal = r.pausedS
+        pausedAt = r.pausedAt
+        paused = r.pausedAt != nil
+        distanceM = r.distanceM
+        distanceBase = r.distanceM
+        altitudeBase = r.altitudeM
+        distance = r.distanceM
+        phase = c.phase; rep = c.rep; reps = c.plan.reps; plannedReps = c.plan.reps; phaseElapsed = c.phaseElapsed
+        home = c.home; noSensor = c.noSensor; elapsed = r.lastT
+        lastSession = nil; message = nil
+        c.journal = try? RunJournal(continuing: Self.journalURL)
+        c.note(activeT(), "the app restarted; \(away) s missed")
+        banner = "Picked your run back up"
+        running = true
+        refreshDisplay()
+        startSensors()
+        startTimer()
+        WKInterfaceDevice.current().play(.retry)
+        store.recoverActiveWorkoutSession { [weak self] s, error in
+            DispatchQueue.main.async {
+                guard let self, self.running else { return }
+                if let s, s.state == .running || s.state == .paused {
+                    // Its builder still counts the whole run's distance.
+                    self.adopt(s)
+                    self.distanceBase = 0
+                    self.routeBuilder = self.indoor ? nil : HKWorkoutRouteBuilder(healthStore: self.store, device: nil)
+                    DiagnosticsLog.shared.record("health", "session recovered")
+                } else {
+                    DiagnosticsLog.shared.record("health", "no session to recover (\(error?.localizedDescription ?? "none")); starting another")
+                    self.sessionLost = true
+                    self.restoreSession()
+                }
+            }
+        }
+        return true
+    }
+
+    /// After a crash watchOS may still hold a workout session nobody is running: end it.
+    private func endOrphanSession() {
+        store.recoverActiveWorkoutSession { s, _ in s?.end() }
     }
 
     private func startSensors() {
         guard !AppInfo.isDemo else { return }
         if CMAltimeter.isRelativeAltitudeAvailable() {
             altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, error in
-                if let data { self?.altitudeM = data.relativeAltitude.doubleValue }
+                if let self, let data { self.altitudeM = (self.altitudeBase ?? 0) + data.relativeAltitude.doubleValue }
                 if let error { DiagnosticsLog.shared.record("altimeter", error.localizedDescription) }
             }
             DiagnosticsLog.shared.record("altimeter", "started")
@@ -276,7 +450,7 @@ final class WorkoutManager: NSObject, ObservableObject {
             pausedAt = nil
             paused = false
             session?.resume()
-            coach?.recorder.gps.breakSegment()          // where you walked while paused is not distance
+            coach?.resumed()          // where you walked while paused is not distance
             coach?.note(activeT(), "resumed")
             banner = "Resumed"
             WKInterfaceDevice.current().play(.start)
@@ -284,15 +458,18 @@ final class WorkoutManager: NSObject, ObservableObject {
             pausedAt = Date()
             paused = true
             session?.pause()
+            coach?.paused()
             coach?.note(activeT(), "paused")
             banner = "Paused"
             WKInterfaceDevice.current().play(.stop)
         }
         refreshDisplay()
+        if let coach { pushLive(coach, force: true) }
         DiagnosticsLog.shared.record("run", paused ? "paused" : "resumed")
     }
 
     func end() {
+        ending = true
         timer?.invalidate()
         timer = nil
         if paused, let at = pausedAt { pausedTotal += Date().timeIntervalSince(at) }
@@ -310,29 +487,30 @@ final class WorkoutManager: NSObject, ObservableObject {
         if let r = strideModel.runM { coach.note(t, String(format: "stride %.2f m running", r) + (strideModel.walkM.map { String(format: ", %.2f m walking", $0) } ?? "")) }
         StrideStore.save(strideModel)
         let result = coach.finish(t: t)
+        let journal = coach.journal
         self.coach = nil
         if !AppInfo.isDemo {
-            var end: [String: Any] = ["kind": "live-end", "distanceM": distanceM]
+            var end: [String: Any] = ["kind": "live-end", "distanceM": distanceM, "t": t]
+            if let s = startDate { end["started"] = s.timeIntervalSince1970 }
             if let c = lastCoordinate { end["lat"] = c.latitude; end["lon"] = c.longitude }
             Connectivity.shared.sendLive(end)
         }
         stopSensors()
         session?.end()
-        let route = routeBuilder
-        builder?.endCollection(withEnd: now) { [weak self] _, _ in
-            self?.builder?.finishWorkout { workout, error in
-                DiagnosticsLog.shared.record("health", "workout saved=\(workout != nil) \(error?.localizedDescription ?? "")")
-                if let workout, let route {
-                    route.finishRoute(with: workout, metadata: nil) { _, error in
-                        DiagnosticsLog.shared.record("gps", "route saved \(error?.localizedDescription ?? "ok")")
-                    }
-                }
-            }
-        }
+        closeWorkout(builder, routeBuilder, at: now)
+        session = nil; builder = nil; routeBuilder = nil
         running = false
         paused = false
         banner = nil
         WKInterfaceDevice.current().play(.stop)
+        if save(result) { journal?.close() }
+        if !AppInfo.isDemo { Connectivity.shared.sendLog() }
+    }
+
+    /// Store the finished run and ask for the rating. The journal is kept until this has worked.
+    @discardableResult
+    private func save(_ result: CompactSession) -> Bool {
+        var ok = true
         do {
             let url = try Sessions.store.save(result)
             Outbox.add(url.lastPathComponent)
@@ -342,8 +520,10 @@ final class WorkoutManager: NSObject, ObservableObject {
         } catch {
             DiagnosticsLog.shared.record("run", "could not save the session: \(error.localizedDescription)")
             message = "The run could not be saved: \(error.localizedDescription)"
+            ok = false
         }
         lastSession = result
+        return ok
     }
 
     /// The athlete's rating, then off to the iPhone.
@@ -366,7 +546,18 @@ final class WorkoutManager: NSObject, ObservableObject {
 
     private func tick() {
         guard let coach else { return }
-        if paused { return }
+        // Ticks that stopped mean watchOS put the app to sleep: the log then says when and for how long.
+        let wall = Date()
+        if !AppInfo.isDemo, let last = lastTickWall, wall.timeIntervalSince(last) > 5 {
+            let gap = Int(wall.timeIntervalSince(last))
+            DiagnosticsLog.shared.record("run", "ASLEEP \(gap) s (session \(session?.state.rawValue ?? -1), screen \(sceneName))")
+            coach.note(activeT(), "watchOS held the app for \(gap) s")
+        }
+        lastTickWall = wall
+        if paused {
+            pushLive(coach, force: false)
+            return
+        }
         let t: Double
         var hr: Double?
         var hrQuality: Double?
@@ -444,9 +635,9 @@ final class WorkoutManager: NSObject, ObservableObject {
         let fixAge = gps.lastFixT.map { t - $0 } ?? .infinity
         let apple = appleSpeed.flatMap { t - $0.at <= 6 ? $0.v : nil }
         if (spm ?? 0) < 20, let a = apple, a < 0.3, (gps.speed ?? 0) < 1 {
-            gps.still(at: t)
+            coach.gpsStill(at: t)
         } else if fixAge > 3, let c = spm, let sv = strideModel.speed(cadence: c) {
-            gps.speedHint(sv, sigma: SpeedFilter.strideSigma, at: t)
+            coach.gpsHint(sv, sigma: SpeedFilter.strideSigma, at: t)
         }
         if let v = gps.speed, let sg = gps.speedSigma {
             if fixAge <= 3 { speedFilter.kalman(v, sigma: sg, at: t) }
@@ -462,16 +653,61 @@ final class WorkoutManager: NSObject, ObservableObject {
     private func pushLive(_ coach: RunCoach, force: Bool) {
         guard !AppInfo.isDemo, force || Date().timeIntervalSince(lastLiveAt) >= 5 else { return }
         lastLiveAt = Date(); lastLivePhase = coach.phase
+        guard let startDate else { return }
         let p = coach.plan
-        let target: Double? = coach.phase == .run ? p.runMin * 60 : coach.phase == .walk ? p.walkMin * 60 : coach.phase == .warmup ? p.warmupMin * 60 : nil
-        var m: [String: Any] = [
-            "kind": "live", "phase": paused ? "paused" : coach.phase.rawValue, "rep": coach.rep, "reps": p.reps,
-            "distanceM": distanceM, "ceiling": Int(p.ceilingBpm), "floor": Int(p.floorBpm),
-        ]
-        if let target, !paused { m["blockEnds"] = Date().addingTimeInterval(max(0, target - coach.phaseElapsed)).timeIntervalSince1970 }
-        if let hr = heartRate { m["hr"] = Int(hr) }
-        if let c = lastCoordinate { m["lat"] = c.latitude; m["lon"] = c.longitude }
-        Connectivity.shared.sendLive(m)
+        var m = LiveSnapshot(startedAt: startDate.timeIntervalSince1970, sentAt: Date().timeIntervalSince1970,
+                             t: activeT(), phase: coach.phase)
+        m.paused = paused
+        m.rep = coach.rep; m.reps = p.reps; m.phaseElapsed = coach.phaseElapsed
+        m.phaseTargetS = coach.phase == .run ? p.runMin * 60 : coach.phase == .walk ? p.walkMin * 60 : coach.phase == .warmup ? p.warmupMin * 60 : nil
+        m.hr = heartRate.map { Int($0) }; m.fromBand = hrSource == .band; m.noSensor = coach.noSensor
+        m.distanceM = distanceM; m.paceMps = paceMps
+        m.cadence = cadenceSpm.map { Int($0.rounded()) }
+        m.powerW = power.flatMap { Date().timeIntervalSince($0.at) <= 10 ? Int($0.w.rounded()) : nil }
+        m.ascentM = coach.grade.ascentM
+        m.ceiling = Int(p.ceilingBpm); m.floor = Int(p.floorBpm)
+        m.remainingS = coach.remainingS; m.turnInS = coach.home?.turnInS; m.fuelInS = coach.fuelInS
+        m.lat = lastCoordinate?.latitude; m.lon = lastCoordinate?.longitude
+        let bat = WKInterfaceDevice.current().batteryLevel
+        m.battery = bat >= 0 ? Double(bat) : nil
+        m.done = coach.blocks.blocks.filter { $0.kind == .run }.map { DoneBlock(seconds: Int($0.durationS), peakHr: $0.peakHr.map { Int($0) }, cut: $0.cut) }
+        Connectivity.shared.sendLive(m.dictionary)
+    }
+
+    /// The iPhone joined late or was out of range: the trail so far.
+    func sendTrail() {
+        guard running, let coach, let data = try? JSONEncoder().encode(coach.recorder.liveTrail()) else { return }
+        DiagnosticsLog.shared.record("live", "sent the iPhone the run so far (\(data.count / 1024) KB)")
+        pushLive(coach, force: true)
+        Connectivity.shared.sendLive(["kind": "live-trail", "trail": data])
+    }
+
+    /// Pause, resume or skip the warm-up, asked for on the iPhone.
+    func phoneAsked(_ what: String) {
+        DiagnosticsLog.shared.record("live", "the iPhone asked: \(what)")
+        switch what {
+        case "trail": sendTrail()
+        case "pause": if running && !paused { togglePause() }
+        case "resume": if running && paused { togglePause() }
+        case "skip": skipWarmup()
+        default: break
+        }
+    }
+
+    // MARK: - on the screen or not
+
+    private(set) var sceneName = "?"
+
+    /// Every time the run leaves the screen or comes back, with the session's state: this is how a real
+    /// run shows what took the screen.
+    func scene(_ name: String) {
+        guard name != sceneName else { return }
+        sceneName = name
+        if running {
+            DiagnosticsLog.shared.record("screen", "\(name) at \(AppInfo.fmtClock(elapsed)) (session \(session?.state.rawValue ?? -1))")
+            if name == "background" { coach?.note(activeT(), "the watch showed something else") }
+        }
+        if name == "active" { restoreSession() }
     }
 
     func refreshDisplay() {
@@ -532,8 +768,26 @@ final class WorkoutManager: NSObject, ObservableObject {
             banner = "Talk check — say a sentence"
             device.play(.click)
         }
-        Voice.shared.say(cue.spoken)
+        say(cue.spoken, chime: cue.chime, urgent: cue.urgent)
         DiagnosticsLog.shared.record("cue", cue.spoken)
+    }
+
+    /// Say it where the runner is listening: the iPhone when it is along and has the headphones (or was
+    /// asked to use its speaker), else this watch. No answer from the phone in 1.5 s: the watch.
+    func say(_ text: String, chime: Chime, urgent: Bool = true, force: Bool = false) {
+        guard Voice.shared.enabled || force else { return }
+        final class Once { var done = false }
+        let once = Once()
+        let here = {
+            guard !once.done else { return }
+            once.done = true
+            Voice.shared.say(text, chime: chime, urgent: urgent, force: force)
+        }
+        guard !AppInfo.isDemo, Connectivity.shared.phoneReachable else { here(); return }
+        Connectivity.shared.askPhoneToSay(text, chime: chime, urgent: urgent) { spoke in
+            DispatchQueue.main.async { if spoke, !once.done { once.done = true } else { here() } }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { here() }
     }
 
     /// The simulator has no heart: a plausible one for screenshots.
@@ -572,6 +826,7 @@ final class WorkoutManager: NSObject, ObservableObject {
     /// Runs not yet handed to the iPhone (the watch was closed before the rating): send them now.
     func flushOutbox() {
         guard !AppInfo.isDemo else { return }
+        Connectivity.shared.sendLog()          // what happened last time, even when a run never got its rating
         for name in Outbox.names {
             let url = Sessions.store.directory.appendingPathComponent(name)
             if FileManager.default.fileExists(atPath: url.path) { Connectivity.shared.sendSession(at: url) }
@@ -635,11 +890,25 @@ extension WorkoutManager: HKWorkoutSessionDelegate {
     func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
                         from fromState: HKWorkoutSessionState, date: Date) {
         DiagnosticsLog.shared.record("health", "session \(fromState.rawValue) -> \(toState.rawValue)")
+        DispatchQueue.main.async {
+            guard workoutSession === self.session, workoutSession.state == toState, self.running, !self.ending else { return }
+            switch toState {
+            case .ended, .stopped: self.workoutSessionEnded("state \(toState.rawValue)")
+            // The Ultra's side + Action buttons pause the workout from outside the app: follow it.
+            case .paused: if !self.paused { self.togglePause() }
+            case .running: if self.paused, fromState == .paused { self.togglePause() }
+            default: break
+            }
+        }
     }
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         DiagnosticsLog.shared.record("health", "session failed: \(error.localizedDescription)")
-        DispatchQueue.main.async { self.message = error.localizedDescription }
+        DispatchQueue.main.async {
+            guard workoutSession === self.session else { return }
+            self.message = error.localizedDescription
+            self.workoutSessionEnded(error.localizedDescription)
+        }
     }
 }
 
@@ -668,10 +937,10 @@ extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
             metres = q.doubleValue(for: .meter())
         }
         DispatchQueue.main.async {
-            guard self.running else { return }
+            guard self.running, workoutBuilder === self.builder else { return }
             let t = self.activeT()
             if let bpm { self.fusion.wrist(bpm, at: t) }
-            if let metres { self.distanceM = metres }
+            if let metres { self.distanceM = max(self.distanceM, self.distanceBase + metres) }
             if let mps { self.speedFilter.apple(mps, at: t); self.appleSpeed = (mps, t) }
             if let watts { self.power = (watts, Date()) }
         }

@@ -231,7 +231,7 @@ struct EdgeRing: View {
                 RoundedRectangle(cornerRadius: r, style: .continuous)
                     .trim(from: 0, to: max(0.001, min(1, progress)))
                     .stroke(color.opacity(dim ? 0.45 : 1), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .animation(.linear(duration: 0.9), value: progress)
+                    .animation(dim ? nil : .linear(duration: 0.9), value: progress)
             }
             .padding(2)
         }

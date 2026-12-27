@@ -91,7 +91,7 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func togglePause() {
         paused.toggle()
-        if !paused { coach?.recorder.gps.breakSegment() }
+        if paused { coach?.paused() } else { coach?.resumed() }
         Voice.shared.say(paused ? "Paused." : "Resumed.")
         coach?.note(t, paused ? "paused" : "resumed")
     }
@@ -100,10 +100,7 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func end() {
         guard let c = coach else { return }
-        timer?.invalidate(); timer = nil
-        location.stopUpdatingLocation()
-        location.allowsBackgroundLocationUpdates = false
-        pedometer.stopUpdates()
+        stopSensors()
         c.recorder.hrBandPct = fusion.bandPct
         c.recorder.hrGoodPct = cleaner.goodPct
         // The pedometer's distance is the independent check on the GPS line (σ ~4%).
@@ -145,8 +142,8 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
         if let cad = cadence, let sv = strideModel.speed(cadence: cad) { speedFilter.stride(sv, at: t) }
         let fixAge = gps.lastFixT.map { t - $0 } ?? .infinity
         if gps.hasState {
-            if (cadence ?? 0) < 20, (gps.speed ?? 0) < 0.6 { gps.still(at: t) }
-            else if fixAge > 3, let cad = cadence, let sv = strideModel.speed(cadence: cad) { gps.speedHint(sv, sigma: SpeedFilter.strideSigma, at: t) }
+            if (cadence ?? 0) < 20, (gps.speed ?? 0) < 0.6 { c.gpsStill(at: t) }
+            else if fixAge > 3, let cad = cadence, let sv = strideModel.speed(cadence: cad) { c.gpsHint(sv, sigma: SpeedFilter.strideSigma, at: t) }
             if let v = gps.speed, let sg = gps.speedSigma {
                 if fixAge <= 3 { speedFilter.kalman(v, sigma: sg, at: t) }
                 if fixAge <= 2, sg < 0.2, let cad = cadence { strideModel.learn(speed: v, cadence: cad) }
@@ -168,8 +165,35 @@ final class PhoneRun: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
+    /// A watch run is on too: it does the coaching, this recording is the back-up and stays silent. If the
+    /// watch goes quiet for 45 s (battery, out of range) this phone speaks up again.
+    var watchLeads: Bool { RunCompanion.shared.run.watchLeads() }
+
+    /// The watch finished the same run: keep one copy, the watch's unless it missed a good part.
+    func watchFinished(watchS: Double) {
+        guard running else { return }
+        if RunDevices.keepPhoneCopy(phoneS: t, watchS: watchS) {
+            DiagnosticsLog.shared.record("phone-run", "watch stopped after \(Int(watchS)) s; carrying on here")
+            return
+        }
+        DiagnosticsLog.shared.record("phone-run", "the watch has the whole run; back-up dropped")
+        stopSensors()
+        coach = nil
+        running = false
+        LiveRun.end()
+    }
+
+    private func stopSensors() {
+        timer?.invalidate(); timer = nil
+        location.stopUpdatingLocation()
+        location.allowsBackgroundLocationUpdates = false
+        pedometer.stopUpdates()
+    }
+
     private func play(_ cue: Cue) {
-        Voice.shared.say(cue.spoken)
+        banner = cue.spoken
+        guard !watchLeads else { return }
+        Voice.shared.say(cue.spoken, chime: cue.chime, urgent: cue.urgent)
         banner = cue.spoken
         let g = UINotificationFeedbackGenerator()
         switch cue {
@@ -222,6 +246,8 @@ struct PhoneRunView: View {
     @State private var outAndBack = WorkoutManagerSettings.outAndBack
     @State private var rpe = 5
     @State private var talk: TalkAnswer?
+    @ObservedObject private var launcher = RunLauncher.shared
+    @State private var countdown = 10
 
     var body: some View {
         ZStack {
@@ -230,6 +256,20 @@ struct PhoneRunView: View {
         }
         .foregroundStyle(Theme.sand)
         .onAppear { run.prepare() }
+        .onChange(of: run.running) { was, on in if was, !on, run.finished == nil { dismiss() } }   // the watch kept this run
+        .task(id: launcher.handover) {
+            guard launcher.handover != nil, !run.running else { return }
+            countdown = 10
+            while countdown > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled || launcher.handover == nil { return }
+                // The watch answered after all: leave it to it.
+                if RunCompanion.shared.run.watchLeads() { launcher.clearHandover(); dismiss(); RunCompanion.shared.open = true; return }
+                countdown -= 1
+            }
+            launcher.clearHandover()
+            if !run.running { run.start(coach.outgoingPlan, miles: coach.miles) }
+        }
     }
 
     private var ready: some View {
@@ -241,12 +281,25 @@ struct PhoneRunView: View {
                 }
                 Text("Run with your iPhone").font(Theme.display(32, .heavy))
                 Text(coach.outgoingPlan.summary).font(.title3.weight(.semibold)).foregroundStyle(Theme.coral)
+                if let why = launcher.handover {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(why).font(.subheadline)
+                        HStack {
+                            Text("Starting in \(countdown) s").font(.headline.monospacedDigit())
+                            Spacer()
+                            Button("Wait") { launcher.clearHandover() }.buttonStyle(.bordered).tint(Theme.sand)
+                        }
+                    }
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.coral.opacity(0.18)))
+                }
                 Text("The phone coaches out loud: keep it in a pocket or armband. Heart rate comes from any Bluetooth sensor: a chest strap, an armband, or a Garmin, Coros, Polar, Suunto, Whoop or Amazfit watch with heart-rate broadcast switched on. No sensor? It runs by time and feel instead.")
                     .font(.subheadline).foregroundStyle(Theme.sand.opacity(0.75))
                 sensorCard
                 Toggle("Out and back: tell me when to turn", isOn: $outAndBack)
                     .onChange(of: outAndBack) { WorkoutManagerSettings.outAndBack = outAndBack }
                 Button {
+                    launcher.clearHandover()
                     run.start(coach.outgoingPlan, miles: coach.miles)
                 } label: {
                     Text("Start").font(Theme.display(20, .bold)).foregroundStyle(Theme.inkDeep)
@@ -309,6 +362,9 @@ struct PhoneRunView: View {
                 Text(AppInfo.fmtPace(run.paceMps) + " /mi").font(Theme.display(26, .bold).monospacedDigit())
                 Spacer()
                 Text(AppInfo.fmtMiles(run.distanceM) + " mi").font(Theme.display(26, .bold).monospacedDigit())
+            }
+            if run.watchLeads {
+                Label("Your watch is coaching. This is the back-up.", systemImage: "applewatch").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.sky)
             }
             if let b = run.banner { Text(b).font(.subheadline).opacity(0.75).multilineTextAlignment(.center) }
             HStack(spacing: 12) {

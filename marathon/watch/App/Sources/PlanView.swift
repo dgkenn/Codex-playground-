@@ -283,7 +283,7 @@ struct WorkoutDetailView: View {
             if session.isRunWalk {
                 Section("Your step") {
                     Text(coach.outgoingPlan.summary)
-                    Text("Run blocks end at your ceiling or the clock; walks end when heart rate settles. Start it from Today → Start on watch.")
+                    Text("Run blocks end at your ceiling or the clock; walks end when heart rate settles. Start it from Today → Start run.")
                         .font(.footnote).foregroundStyle(Theme.muted)
                 }
             }

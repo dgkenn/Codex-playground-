@@ -12,11 +12,11 @@ struct DiagnosticsView: View {
         List {
             Section {
                 LabeledContent("Version", value: AppInfo.versionString)
-                Button(copied ? "Copied to clipboard" : "Copy log") {
+                Button(copied ? "Copied to clipboard" : "Copy iPhone and watch logs") {
                     UIPasteboard.general.string = report
                     copied = true
                 }
-                ShareLink("Share log", item: report)
+                ShareLink("Share logs", item: report)
                 Button("Clear log", role: .destructive) {
                     DiagnosticsLog.shared.clear()
                     reload()
@@ -38,7 +38,8 @@ struct DiagnosticsView: View {
     private var report: String {
         let device = UIDevice.current
         let header = "\(Bundle.main.bundleIdentifier ?? "app") \(AppInfo.versionString) — \(device.model) \(device.systemName) \(device.systemVersion)"
-        return DiagnosticsLog.shared.export(header: header)
+        let watch = (try? String(contentsOf: DataSync.watchLogURL, encoding: .utf8)) ?? "none received yet"
+        return DiagnosticsLog.shared.export(header: header) + "\n\n=== WATCH ===\n" + watch
     }
 
     private func reload() {
